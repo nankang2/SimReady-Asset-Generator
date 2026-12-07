@@ -1,0 +1,11 @@
+schema_version = "1.0.0"
+id = "simready_asset_generator"
+version = "0.0.1"
+name = "SimReady Asset Generator"
+tagline = "Generate parameterized articulated assets for robotics"
+maintainer = "Nan Kang"
+type = "add-on"
+website = "https://github.com/nankang2/SimReady-Asset-Generator"
+tags = ["Object", "Modeling"]
+blender_version_min = "4.2.0"
+license = ["SPDX:MIT"]
