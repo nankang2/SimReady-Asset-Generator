@@ -1,13 +1,14 @@
 # Generate cabinet meshes and transform hierarchies for future simulation authoring.
 import bpy
 from .joints import configure_joint
+from .naming import allocate_asset_id, identify_component
 
 
 def add_cube(name, location, dimensions, collection, parent=None):
     # Create a unit cube at the requested world-space position.
     bpy.ops.mesh.primitive_cube_add(size=1, location=location)
     obj = bpy.context.object
-    obj.name = name
+    identify_component(obj, collection["asset_id"], name)
     obj.dimensions = dimensions
     # Bake dimensions into the mesh so the object has unit scale.
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
@@ -29,13 +30,17 @@ def add_cube(name, location, dimensions, collection, parent=None):
 def generate_cabinet(context, s, layout):
     # Unpack validated layout dimensions and create a dedicated asset collection.
     w, d, h, t, gap, top_zone, face_h, door_h = layout
-    coll = bpy.data.collections.new("SimReady_Cabinet")
+    asset_id = allocate_asset_id()
+    coll = bpy.data.collections.new(asset_id)
+    coll["asset_id"] = asset_id
     context.scene.collection.children.link(coll)
     # Asset root controls the whole cabinet; body groups the stationary shell meshes.
     # These empties are transform nodes, not physics rigid bodies yet.
-    root = bpy.data.objects.new("Cabinet_Root", None)
+    root = bpy.data.objects.new(f"{asset_id}_Root", None)
+    identify_component(root, asset_id, "Root")
     coll.objects.link(root)
-    body = bpy.data.objects.new("Cabinet_Body", None)
+    body = bpy.data.objects.new(f"{asset_id}_Body", None)
+    identify_component(body, asset_id, "Body")
     coll.objects.link(body)
     body.parent = root
     # Cabinet width is X, depth Y; front is negative Y; Z is up.
@@ -57,7 +62,8 @@ def generate_cabinet(context, s, layout):
         # Offset each face by its height and the gap separating adjacent drawers.
         center_z = h - t - gap - (i + 0.5) * face_h - i * gap
         # Place the drawer origin at its closed face center for future prismatic motion.
-        drawer_root = bpy.data.objects.new(f"Drawer_{i:02d}", None)
+        drawer_root = bpy.data.objects.new(f"{asset_id}_Drawer_{i:02d}", None)
+        identify_component(drawer_root, asset_id, f"Drawer_{i:02d}")
         coll.objects.link(drawer_root)
         drawer_root.parent = root
         drawer_root.location = (0, front_y, center_z)
@@ -80,7 +86,8 @@ def generate_cabinet(context, s, layout):
     # Generate the optional lower door as an independent transform group.
     if s.has_door:
         door_z = t + gap + door_h / 2
-        door_root = bpy.data.objects.new("Door_00", None)
+        door_root = bpy.data.objects.new(f"{asset_id}_Door_00", None)
+        identify_component(door_root, asset_id, "Door_00")
         coll.objects.link(door_root)
         door_root.parent = root
         # Left hinge, on the rear edge of the door panel.
