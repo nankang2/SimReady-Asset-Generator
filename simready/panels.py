@@ -1,5 +1,6 @@
 # Build the sidebar UI; geometry generation is delegated to the operator.
 import bpy
+from .joints import find_asset_root
 
 
 class SIMREADY_PT_generator(bpy.types.Panel):
@@ -32,4 +33,20 @@ class SIMREADY_PT_generator(bpy.types.Panel):
         col.separator()
         # Invoke the registered operator by its bl_idname.
         col.operator("simready.generate_cabinet", icon='MESH_CUBE')
-        col.label(text="v0.0.1: geometry only")
+        col.separator()
+        # Show controls for the selected cabinet, not global scene settings.
+        col.label(text="Kinematic Preview")
+        root = find_asset_root(context.active_object)
+        if root is None:
+            col.label(text="Select a generated cabinet")
+            return
+        col.label(text=root.get("asset_id", root.name))
+        parts = sorted(
+            (part for part in root.children if "joint_opening" in part),
+            key=lambda part: part.name
+        )
+        if not parts:
+            col.label(text="Regenerate cabinet for joint metadata")
+        for part in parts:
+            col.prop(part, '["joint_opening"]', text=part.get("component_id", part.name), slider=True)
+        col.label(text="Preview only - no physics")
