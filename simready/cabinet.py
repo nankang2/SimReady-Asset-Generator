@@ -1,6 +1,7 @@
 # Generate cabinet meshes and transform hierarchies for future simulation authoring.
 import bpy
 from .joints import configure_joint
+from .collision import generate_colliders
 from .naming import allocate_asset_id, identify_component
 
 
@@ -102,4 +103,5 @@ def generate_cabinet(context, s, layout):
     root["simready_asset_type"] = "cabinet"
     root["drawer_count"] = s.drawer_count
     root["has_door"] = s.has_door
+    generate_colliders(root, coll)
     return root
