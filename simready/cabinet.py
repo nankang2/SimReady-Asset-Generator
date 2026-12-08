@@ -1,5 +1,6 @@
 # Generate cabinet meshes and transform hierarchies for future simulation authoring.
 import bpy
+from .joints import configure_joint
 
 
 def add_cube(name, location, dimensions, collection, parent=None):
@@ -73,6 +74,9 @@ def generate_cabinet(context, s, layout):
         # Attach the optional handle to the drawer group so it follows its motion.
         if s.add_handles:
             add_cube(f"Drawer_{i:02d}_Handle", (0, front_y - t, center_z), (min(0.12, w * 0.25), t, 0.015), coll, drawer_root)
+        # Keep a conservative amount of tray depth inside the cabinet at full extension.
+        travel = min(max(0.0, d - 0.1), tray_d * 0.8)
+        configure_joint(drawer_root, body, "prismatic", -travel, 0.0)
     # Generate the optional lower door as an independent transform group.
     if s.has_door:
         door_z = t + gap + door_h / 2
@@ -86,6 +90,7 @@ def generate_cabinet(context, s, layout):
         add_cube("Door_00_Face", (0, front_y, door_z), (usable_w, t, door_h), coll, door_root)
         if s.add_handles:
             add_cube("Door_00_Handle", (usable_w / 2 - 0.035, front_y - t, door_z), (0.015, t, 0.1), coll, door_root)
+        configure_joint(door_root, body, "revolute", -110.0, 0.0)
     # Store basic asset metadata on the root for later pipeline stages.
     root["simready_asset_type"] = "cabinet"
     root["drawer_count"] = s.drawer_count
