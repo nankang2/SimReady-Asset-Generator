@@ -8,6 +8,9 @@ def configure_joint(part, body, joint_type, lower, upper):
     part["joint_type"] = joint_type
     part["joint_body0"] = body.name
     part["joint_body1"] = part.name
+    # Semantic references remain meaningful if display names are edited.
+    part["joint_body0_component"] = body["component_id"]
+    part["joint_body1_component"] = part["component_id"]
     part["joint_axis"] = axis
     part["joint_anchor0"] = list(part.location - body.location)
     part["joint_anchor1"] = [0.0, 0.0, 0.0]
