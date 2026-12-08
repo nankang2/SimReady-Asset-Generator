@@ -40,6 +40,7 @@ class SIMREADY_PT_generator(bpy.types.Panel):
         if root is None:
             col.label(text="Select a generated cabinet")
             return
+        col.label(text=root.get("asset_id", root.name))
         parts = sorted(
             (part for part in root.children if "joint_opening" in part),
             key=lambda part: part.name
@@ -47,5 +48,5 @@ class SIMREADY_PT_generator(bpy.types.Panel):
         if not parts:
             col.label(text="Regenerate cabinet for joint metadata")
         for part in parts:
-            col.prop(part, '["joint_opening"]', text=part.name, slider=True)
+            col.prop(part, '["joint_opening"]', text=part.get("component_id", part.name), slider=True)
         col.label(text="Preview only - no physics")
