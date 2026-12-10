@@ -15,7 +15,7 @@ async def run(root_path="/Cabinet", report_path="cabinet_interactive_report.json
     timeline = omni.timeline.get_timeline_interface()
     if stage is None:
         raise RuntimeError("Open a cabinet USD first")
-    if timeline.is_playing() or timeline.is_paused():
+    if not timeline.is_stopped():
         raise RuntimeError("Stop the timeline before running the test")
     # Keep test drives and any added physics scene out of the source USD.
     with Usd.EditContext(stage, stage.GetSessionLayer()):
