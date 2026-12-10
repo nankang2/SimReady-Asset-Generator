@@ -2,6 +2,7 @@
 import bpy
 from .joints import configure_joint
 from .collision import generate_colliders
+from .mass import author_mass_properties
 from .naming import allocate_asset_id, identify_component
 
 
@@ -104,4 +105,5 @@ def generate_cabinet(context, s, layout):
     root["drawer_count"] = s.drawer_count
     root["has_door"] = s.has_door
     generate_colliders(root, coll)
+    author_mass_properties(root, s)
     return root
