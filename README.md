@@ -25,7 +25,7 @@ flowchart LR
 | Joint metadata and kinematic preview | Implemented; Blender tested |
 | Compound box collision proxies | Implemented; Blender tested |
 | Composite mass, COM and inertia tensor | Implemented; analytical and Blender tests passed |
-| OpenUSD Physics export | Planned |
+| OpenUSD Physics export | Implemented in PR #6; testing pending |
 | Isaac Sim integration and automated validation | Planned |
 | Domain randomization and batch generation | Planned |
 
@@ -51,6 +51,14 @@ flowchart LR
 - Computes mass, mass-weighted center of mass and the full inertia tensor using the parallel axis theorem.
 - Stores mass in kg, COM in link-local meters and a row-major 3×3 inertia tensor about COM in link-local axes (kg·m²).
 
+### USD Physics export (PR #6)
+
+- Exports a standalone ASCII USDA file for the selected cabinet.
+- Authors rigid bodies, mass properties, box collision shapes, revolute/prismatic joints and a world-fixed base articulation.
+- Converts the full inertia tensor to principal moments and a principal-axis quaternion.
+- Exports the canonical closed pose in asset-local coordinates, independent of Blender preview and root placement.
+- Uses generated cuboids rather than a general-purpose mesh/material exporter.
+
 ## Install and use
 
 Build the extension ZIP from the desired branch. In Blender, open **Edit → Preferences → Get Extensions → menu → Install from Disk**, select the ZIP and enable the extension.
@@ -60,6 +68,7 @@ Build the extension ZIP from the desired branch. In Blender, open **Edit → Pre
 3. Click **Generate Cabinet**.
 4. Select a generated component to access kinematic preview, collision visibility and mass summaries.
 5. Inspect link Custom Properties for the full physics metadata.
+6. Click **Export USD Physics** and save a .usda file.
 
 Regenerate assets after changing generation parameters. Older assets are not automatically migrated.
 
@@ -86,6 +95,7 @@ simready/
   joints.py             Joint metadata and preview drivers
   collision.py          Collision proxies
   mass.py               Composite mass properties
+  usd_export.py         Standalone USDA physics authoring
 tests/
   test_mass.py          Analytical mass regression tests
 ```
@@ -107,9 +117,14 @@ Tests cover a single cuboid, overlapping volumes, mixed densities and off-diagon
 - Mixed-density overlaps use the higher density as a deterministic modeling assumption.
 - Material densities are estimates, not measured properties. Mass metadata does not automatically update after manual geometry edits or scaling.
 - Joint travel, contact behavior and physical accuracy have not been validated in Isaac Sim.
-- OpenUSD physics schema authoring and export are not yet implemented.
+- USDA export is implemented but USD parsing and Isaac Sim compatibility are not yet verified. No joint drives, materials or general mesh export.
 
 ## Version history
+
+### v0.0.7 — USD Physics Export (in development)
+- Standalone USDA export with physics schemas and fixed-base articulation.
+- Principal inertia decomposition and closed-pose export.
+- PR #6; testing pending.
 
 ### v0.0.6 — Mass Properties
 - Configurable material densities.
@@ -142,7 +157,7 @@ Version numbers above track development milestones; packaged extension releases 
 ## Roadmap
 
 1. Mass-property regression and Blender integration testing (completed).
-2. Author OpenUSD rigid bodies, colliders, articulation joints and mass properties.
+2. Complete OpenUSD physics export testing.
 3. Import assets into Isaac Sim 6.2.0 and validate motion, collision and dynamics.
 4. Automate analytical comparisons and validation reports.
 5. Add parameter randomization, batch generation and portfolio demonstrations.
