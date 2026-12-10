@@ -26,7 +26,8 @@ flowchart LR
 | Compound box collision proxies | Implemented; Blender tested |
 | Composite mass, COM and inertia tensor | Implemented; analytical and Blender tests passed |
 | OpenUSD Physics export | Implemented; export and Isaac Sim opening tests passed |
-| Isaac Sim integration and automated validation | Planned |
+| Isaac Sim integration | Implemented in PR #7; runtime testing pending |
+| Automated validation | Planned |
 | Domain randomization and batch generation | Planned |
 
 ### Procedural geometry
@@ -119,7 +120,22 @@ Tests cover a single cuboid, overlapping volumes, mixed densities and off-diagon
 - Joint travel, contact behavior and physical accuracy have not been validated in Isaac Sim.
 - USDA export and opening in Isaac Sim passed user testing; dynamics remain unverified. No joint drives, materials or general mesh export.
 
+## Isaac Sim integration (PR #7)
+
+Run from the repository root using Isaac Sim 6.2.0's Python launcher:
+
+```powershell
+& 'D:\IsaacSim\python.bat' simulation/run_cabinet.py 'D:\Assets\Cabinet_000.usda' --headless --report cabinet_report.json
+```
+
+Omit `--headless` to keep the simulator window open. The script creates a separate stage, references the exported asset, adds temporary position drives, discovers the articulation, exercises each joint and records target and actual positions. Angular runtime values are radians; linear values are meters. The report records authored masses, not independently measured runtime masses. This is a smoke test, not a collision or dynamics validation suite. Runtime testing is pending.
+
 ## Version history
+
+### v0.0.8 — Isaac Sim Integration (in development)
+- Standalone Isaac Sim 6.2 articulation smoke-test script.
+- Temporary position drives, joint-state sampling and JSON report.
+- PR #7; runtime testing pending.
 
 ### v0.0.7 — USD Physics Export
 - Standalone USDA export with physics schemas and fixed-base articulation.
