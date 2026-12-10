@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 from pxr import Usd, UsdPhysics, Gf
 from isaacsim.core.experimental.prims import Articulation
+from validation import validate_motion
 
 def prepare(stage, root_path):
     root = stage.GetPrimAtPath(root_path)
@@ -54,22 +55,37 @@ def exercise(root_path, joints, masses, asset, report_path):
     print("DOFs:", names, "Links:", robot.link_names)
     report = {"asset": str(asset), "dof_names": names,
               "link_names": list(robot.link_names), "authored_masses_kg": masses,
-              "motion": []}
+              "motion": [], "validation": {"sampling": "Kit updates, not guaranteed physics steps", "checks": []}}
+    angular_names = {name for name in names if name.startswith("Door_")}
+    def sample():
+        return np.asarray(robot.get_dof_positions().numpy()).reshape(-1).tolist()
     # Exercise one joint at a time using drives, not teleportation.
     for i, name in enumerate(names):
         target = np.zeros((1, len(names)), dtype=np.float32)
         lo, hi = joints[name]
         target[0, i] = (lo + hi) / 2
         robot.set_dof_position_targets(target)
+        opening = [sample()]
         for _ in range(240):
             yield
-        actual = np.asarray(robot.get_dof_positions().numpy()).reshape(-1)
+            opening.append(sample())
+        actual = np.asarray(opening[-1])
         report["motion"].append({"joint": name, "target": target[0].tolist(),
                                  "actual": actual.tolist()})
         print(name, "target:", target[0], "actual:", actual)
         robot.set_dof_position_targets(np.zeros_like(target))
+        closing = [sample()]
         for _ in range(240):
             yield
+            closing.append(sample())
+        checks = validate_motion(names, joints, target[0].tolist(), opening, closing, angular_names, i)
+        for check in checks:
+            check["commanded_joint"] = name
+        report["validation"]["checks"].extend(checks)
+        report["motion"][-1]["opening_samples"] = opening
+        report["motion"][-1]["closing_samples"] = closing
 
+    report["validation"]["passed"] = all(c["passed"] for c in report["validation"]["checks"])
+    print("Validation:", "PASS" if report["validation"]["passed"] else "FAIL")
     Path(report_path).write_text(json.dumps(report, indent=2), encoding="utf-8")
     print("Report:", Path(report_path).resolve())
