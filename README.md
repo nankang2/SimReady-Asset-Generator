@@ -26,7 +26,7 @@ flowchart LR
 | Compound box collision proxies | Implemented; Blender tested |
 | Composite mass, COM and inertia tensor | Implemented; analytical and Blender tests passed |
 | OpenUSD Physics export | Implemented; export and Isaac Sim opening tests passed |
-| Isaac Sim integration | Initial standalone and interactive smoke tests passed; contact fix regression pending |
+| Isaac Sim integration | All 10 user acceptance checks passed |
 | Automated validation | Planned |
 | Domain randomization and batch generation | Planned |
 
@@ -127,8 +127,8 @@ Tests cover a single cuboid, overlapping volumes, mixed densities and off-diagon
 - Mass calculations assume generated, unedited, axis-aligned cuboids and one Blender unit per meter.
 - Mixed-density overlaps use the higher density as a deterministic modeling assumption.
 - Material densities are estimates, not measured properties. Mass metadata does not automatically update after manual geometry edits or scaling.
-- Joint travel, contact behavior and physical accuracy have not been validated in Isaac Sim.
-- USDA export and opening in Isaac Sim passed user testing; dynamics remain unverified. No joint drives, materials or general mesh export.
+- Joint motion and contact behavior passed manual smoke tests; automated trajectory and physical accuracy validation remain pending.
+- USDA export and opening in Isaac Sim passed user testing; full dynamics validation remains pending. No joint drives, materials or general mesh export.
 
 ## Isaac Sim integration (PR #7)
 
@@ -155,7 +155,7 @@ Run from the repository root using Isaac Sim 6.2.0's Python launcher:
 & 'D:\IsaacSim\python.bat' simulation/run_cabinet.py 'D:\Assets\Cabinet_000.usda' --headless --report cabinet_report.json
 ```
 
-Omit `--headless` to keep the simulator window open. The script creates a separate stage, references the exported asset, adds temporary position drives, discovers the articulation, exercises each joint and records target and actual positions. Angular runtime values are radians; linear values are meters. The report records authored masses, not independently measured runtime masses. This is a smoke test, not a collision or dynamics validation suite. The initial standalone smoke test passed user testing (four links, three DOFs, midpoint errors below 0.15%). The refactored interactive smoke test passed, but transient inactive-drawer motion required contact tuning. Both modes must be retested with freshly exported assets.
+Omit `--headless` to keep the simulator window open. The script creates a separate stage, references the exported asset, adds temporary position drives, discovers the articulation, exercises each joint and records target and actual positions. Angular runtime values are radians; linear values are meters. The report records authored masses, not independently measured runtime masses. This is a smoke test, not a collision or dynamics validation suite. The initial standalone smoke test passed user testing (four links, three DOFs, midpoint errors below 0.15%). The refactored interactive smoke test passed, but transient inactive-drawer motion required contact tuning. All 10 contact-fix acceptance checks passed in user testing. Both modes produced identical sampled target-joint positions for Cabinet_004.usda (door error 0.1075 degrees; drawer errors 0.1731 mm). This does not establish trajectory-level accuracy.
 
 ### Contact fix acceptance checklist
 
@@ -168,11 +168,11 @@ Omit `--headless` to keep the simulator window open. The script creates a separa
 
 ## Version history
 
-### v0.0.8 — Isaac Sim Integration (in development)
+### v0.0.8 — Isaac Sim Integration
 - Shared Isaac Sim 6.2 articulation smoke test with standalone and interactive entry points.
 - Temporary position drives, joint-state sampling and JSON report.
 - Clearance-dependent PhysX contact offsets; collision remains enabled.
-- PR #7; initial standalone and interactive smoke tests passed, contact fix regression pending.
+- PR #7; all 10 regression checks passed.
 
 ### v0.0.7 — USD Physics Export
 - Standalone USDA export with physics schemas and fixed-base articulation.
