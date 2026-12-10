@@ -109,6 +109,36 @@ Tests cover a single cuboid, overlapping volumes, mixed densities and off-diagon
 - Joint travel, contact behavior and physical accuracy have not been validated in Isaac Sim.
 - OpenUSD physics schema authoring and export are not yet implemented.
 
+## Version history
+
+### v0.0.6 — Mass Properties (in development)
+- Configurable material densities.
+- Composite mass, local center of mass and full inertia tensor.
+- Overlap-aware volume integration and analytical regression tests.
+- PR #5; testing pending.
+
+### v0.0.5 — Collision Geometry
+- Independent compound box collision proxies and per-asset visibility controls.
+- PR #4; Blender tested.
+
+### v0.0.4 — Joint Metadata & Kinematic Preview
+- Joint anchors, axes, limits and independent opening previews.
+- Asset-scoped naming and semantic component IDs.
+- PR #3; Blender tested.
+
+### v0.0.3 — Articulation Origins
+- Independent body, drawer and door transform groups with appropriate origins.
+- PR #2; Blender tested.
+
+### v0.0.2 — Modular Code Architecture
+- Separated UI, settings, operators, layout and geometry generation.
+- PR #1; regression tested.
+
+### v0.0.1 (starter)
+- Initial Blender extension and configurable cabinet geometry.
+
+Version numbers above track development milestones; packaged extension releases and manifest versions are managed separately.
+
 ## Roadmap
 
 1. Complete mass-property regression and Blender integration testing.
