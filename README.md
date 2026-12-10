@@ -24,7 +24,7 @@ flowchart LR
 | Component hierarchy and joint origins | Implemented; Blender tested |
 | Joint metadata and kinematic preview | Implemented; Blender tested |
 | Compound box collision proxies | Implemented; Blender tested |
-| Composite mass, COM and inertia tensor | Implemented in PR #5; testing pending |
+| Composite mass, COM and inertia tensor | Implemented; analytical and Blender tests passed |
 | OpenUSD Physics export | Planned |
 | Isaac Sim integration and automated validation | Planned |
 | Domain randomization and batch generation | Planned |
@@ -98,7 +98,7 @@ Run the pure-Python mass tests from the repository root:
 python -m unittest discover -s tests
 ```
 
-Tests cover a single cuboid, overlapping volumes, mixed densities and off-diagonal inertia terms. Execution and Blender integration testing for PR #5 are pending.
+Tests cover a single cuboid, overlapping volumes, mixed densities and off-diagonal inertia terms. All four analytical tests and the Blender integration checklist passed in user testing.
 
 ## Current limitations
 
@@ -111,11 +111,11 @@ Tests cover a single cuboid, overlapping volumes, mixed densities and off-diagon
 
 ## Version history
 
-### v0.0.6 — Mass Properties (in development)
+### v0.0.6 — Mass Properties
 - Configurable material densities.
 - Composite mass, local center of mass and full inertia tensor.
 - Overlap-aware volume integration and analytical regression tests.
-- PR #5; testing pending.
+- PR #5; all 10 acceptance checks passed.
 
 ### v0.0.5 — Collision Geometry
 - Independent compound box collision proxies and per-asset visibility controls.
@@ -141,7 +141,7 @@ Version numbers above track development milestones; packaged extension releases 
 
 ## Roadmap
 
-1. Complete mass-property regression and Blender integration testing.
+1. Mass-property regression and Blender integration testing (completed).
 2. Author OpenUSD rigid bodies, colliders, articulation joints and mass properties.
 3. Import assets into Isaac Sim 6.2.0 and validate motion, collision and dynamics.
 4. Automate analytical comparisons and validation reports.
