@@ -41,6 +41,13 @@ def identifier(value):
 def export_cabinet(root, filepath):
     if "total_mass_kg" not in root:
         raise ValueError("Regenerate cabinet with mass properties")
+    # Use the generated asset's clearance, not the current scene settings.
+    if "clearance_m" not in root:
+        raise ValueError("Regenerate cabinet to store clearance metadata")
+    clearance = float(root["clearance_m"])
+    if not math.isfinite(clearance) or clearance <= 0:
+        raise ValueError("Clearance must be finite and positive")
+    contact_offset = clearance / 6.0
     links = {identifier(obj["component_id"]): obj for obj in root.children
              if "mass_kg" in obj}
     if "Body" not in links:
@@ -76,7 +83,7 @@ def export_cabinet(root, filepath):
             dims = [b-a for a,b in zip(lo,hi)]
             if min(dims) <= 0:
                 raise ValueError("Degenerate geometry: " + name_geo)
-            schema = ' (prepend apiSchemas = ["PhysicsCollisionAPI"])' if role == "collision" else ''
+            schema = ' (prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI"])' if role == "collision" else ''
             add(2, f'def Cube "{name_geo}"{schema} {{')
             add(3, 'double size = 1')
             add(3, 'float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]')
@@ -86,6 +93,8 @@ def export_cabinet(root, filepath):
             if role == "collision":
                 add(3, 'uniform token purpose = "guide"')
                 add(3, 'bool physics:collisionEnabled = true')
+                add(3, f'float physxCollision:contactOffset = {number(contact_offset)}')
+                add(3, 'float physxCollision:restOffset = 0')
             add(2, '}')
         add(1, '}')
 
