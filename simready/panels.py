@@ -30,6 +30,10 @@ class SIMREADY_PT_generator(bpy.types.Panel):
         if s.has_door and s.drawer_count:
             col.prop(s, "drawer_zone_ratio")
         col.prop(s, "add_handles")
+        col.label(text="Material Density")
+        col.prop(s, "panel_density")
+        if s.add_handles:
+            col.prop(s, "handle_density")
         col.separator()
         # Invoke the registered operator by its bl_idname.
         col.operator("simready.generate_cabinet", icon='MESH_CUBE')
@@ -58,3 +62,16 @@ class SIMREADY_PT_generator(bpy.types.Panel):
             col.label(text="Box proxies - no physics yet")
         else:
             col.label(text="Regenerate cabinet for collision proxies")
+        col.separator()
+        col.label(text="Mass Properties")
+        if "total_mass_kg" not in root:
+            col.label(text="Regenerate cabinet for mass properties")
+            return
+        col.label(text=f'Total: {root["total_mass_kg"]:.3f} kg')
+        for link in sorted(root.children, key=lambda obj: obj.name):
+            if "mass_kg" not in link:
+                continue
+            col.label(text=f'{link["component_id"]}: {link["mass_kg"]:.3f} kg')
+            com = link["center_of_mass_m"]
+            col.label(text="COM: " + ", ".join(f"{v:.4f}" for v in com) + " m")
+        col.label(text="Full inertia tensor in link Custom Properties")
