@@ -75,3 +75,7 @@ class SIMREADY_PT_generator(bpy.types.Panel):
             com = link["center_of_mass_m"]
             col.label(text="COM: " + ", ".join(f"{v:.4f}" for v in com) + " m")
         col.label(text="Full inertia tensor in link Custom Properties")
+        col.separator()
+        col.label(text="USD Physics Export")
+        col.operator("simready.export_usd", icon='EXPORT')
+        col.label(text="Closed pose, fixed base, asset-local coordinates")
