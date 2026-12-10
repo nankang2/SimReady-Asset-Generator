@@ -3,12 +3,12 @@
 import bpy
 from bpy.props import PointerProperty
 from .properties import SIMREADY_PG_settings
-from .operators import SIMREADY_OT_generate_cabinet
+from .operators import SIMREADY_OT_generate_cabinet, SIMREADY_OT_toggle_colliders
 from .panels import SIMREADY_PT_generator
 
 
 # Register the settings before the operator and panel that use them.
-CLASSES = (SIMREADY_PG_settings, SIMREADY_OT_generate_cabinet, SIMREADY_PT_generator)
+CLASSES = (SIMREADY_PG_settings, SIMREADY_OT_generate_cabinet, SIMREADY_OT_toggle_colliders, SIMREADY_PT_generator)
 
 
 def register():

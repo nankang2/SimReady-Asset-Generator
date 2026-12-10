@@ -50,3 +50,11 @@ class SIMREADY_PT_generator(bpy.types.Panel):
         for part in parts:
             col.prop(part, '["joint_opening"]', text=part.get("component_id", part.name), slider=True)
         col.label(text="Preview only - no physics")
+        col.separator()
+        col.label(text="Collision Geometry")
+        if "collision_visible" in root:
+            label = "Hide Colliders" if root["collision_visible"] else "Show Colliders"
+            col.operator("simready.toggle_colliders", text=label)
+            col.label(text="Box proxies - no physics yet")
+        else:
+            col.label(text="Regenerate cabinet for collision proxies")
