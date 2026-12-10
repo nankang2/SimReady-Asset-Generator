@@ -25,7 +25,7 @@ flowchart LR
 | Joint metadata and kinematic preview | Implemented; Blender tested |
 | Compound box collision proxies | Implemented; Blender tested |
 | Composite mass, COM and inertia tensor | Implemented; analytical and Blender tests passed |
-| OpenUSD Physics export | Implemented in PR #6; testing pending |
+| OpenUSD Physics export | Implemented; export and Isaac Sim opening tests passed |
 | Isaac Sim integration and automated validation | Planned |
 | Domain randomization and batch generation | Planned |
 
@@ -117,14 +117,14 @@ Tests cover a single cuboid, overlapping volumes, mixed densities and off-diagon
 - Mixed-density overlaps use the higher density as a deterministic modeling assumption.
 - Material densities are estimates, not measured properties. Mass metadata does not automatically update after manual geometry edits or scaling.
 - Joint travel, contact behavior and physical accuracy have not been validated in Isaac Sim.
-- USDA export is implemented but USD parsing and Isaac Sim compatibility are not yet verified. No joint drives, materials or general mesh export.
+- USDA export and opening in Isaac Sim passed user testing; dynamics remain unverified. No joint drives, materials or general mesh export.
 
 ## Version history
 
-### v0.0.7 — USD Physics Export (in development)
+### v0.0.7 — USD Physics Export
 - Standalone USDA export with physics schemas and fixed-base articulation.
 - Principal inertia decomposition and closed-pose export.
-- PR #6; testing pending.
+- PR #6; all 10 acceptance checks passed.
 
 ### v0.0.6 — Mass Properties
 - Configurable material densities.
@@ -157,7 +157,7 @@ Version numbers above track development milestones; packaged extension releases 
 ## Roadmap
 
 1. Mass-property regression and Blender integration testing (completed).
-2. Complete OpenUSD physics export testing.
+2. OpenUSD physics export testing (completed).
 3. Import assets into Isaac Sim 6.2.0 and validate motion, collision and dynamics.
 4. Automate analytical comparisons and validation reports.
 5. Add parameter randomization, batch generation and portfolio demonstrations.
