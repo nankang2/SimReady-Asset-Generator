@@ -26,7 +26,8 @@ flowchart LR
 | Compound box collision proxies | Implemented; Blender tested |
 | Composite mass, COM and inertia tensor | Implemented; analytical and Blender tests passed |
 | OpenUSD Physics export | Implemented; export and Isaac Sim opening tests passed |
-| Isaac Sim integration and automated validation | Planned |
+| Isaac Sim integration | All 10 user acceptance checks passed |
+| Automated validation | Planned |
 | Domain randomization and batch generation | Planned |
 
 ### Procedural geometry
@@ -58,6 +59,12 @@ flowchart LR
 - Converts the full inertia tensor to principal moments and a principal-axis quaternion.
 - Exports the canonical closed pose in asset-local coordinates, independent of Blender preview and root placement.
 - Uses generated cuboids rather than a general-purpose mesh/material exporter.
+
+### PhysX contact tuning (PR #7)
+
+Interactive testing revealed transient motion of an inactive drawer. Disabling collision removed the motion; restoring collision and setting contact offset to 0.5 mm and rest offset to zero also removed it in the default 3 mm clearance cabinet. This supports a contact-parameter cause but does not isolate either offset independently.
+
+The generator stores `clearance_m` on each asset root. The exporter applies `PhysxCollisionAPI` to each collision proxy, with contact offset = generated clearance / 6 and rest offset = 0. Collision remains enabled. This is an empirical starting policy, not a universal contact formula. Older cabinets must be regenerated before export; current UI settings are not used for previously generated assets.
 
 ## Install and use
 
@@ -96,6 +103,10 @@ simready/
   collision.py          Collision proxies
   mass.py               Composite mass properties
   usd_export.py         Standalone USDA physics authoring
+simulation/
+  cabinet_sim.py        Shared drive setup and motion test
+  run_cabinet.py        Standalone launcher
+  interactive_test.py   In-session asynchronous launcher
 tests/
   test_mass.py          Analytical mass regression tests
 ```
@@ -116,10 +127,52 @@ Tests cover a single cuboid, overlapping volumes, mixed densities and off-diagon
 - Mass calculations assume generated, unedited, axis-aligned cuboids and one Blender unit per meter.
 - Mixed-density overlaps use the higher density as a deterministic modeling assumption.
 - Material densities are estimates, not measured properties. Mass metadata does not automatically update after manual geometry edits or scaling.
-- Joint travel, contact behavior and physical accuracy have not been validated in Isaac Sim.
-- USDA export and opening in Isaac Sim passed user testing; dynamics remain unverified. No joint drives, materials or general mesh export.
+- Joint motion and contact behavior passed manual smoke tests; automated trajectory and physical accuracy validation remain pending.
+- USDA export and opening in Isaac Sim passed user testing; full dynamics validation remains pending. No joint drives, materials or general mesh export.
+
+## Isaac Sim integration (PR #7)
+
+Both modes share drive setup, articulation discovery, motion sampling and JSON reporting.
+
+### Interactive mode (manual inspection)
+
+Open Isaac Sim normally, open the exported USDA, and stop the timeline. In Script Editor run:
+
+```python
+import sys
+sys.path.insert(0, r"D:\SimReadyGenerator\SimReady-Asset-Generator\simulation")
+import interactive_test
+interactive_test.start("/Cabinet", r"D:\SimReadyGenerator\SimReady-Asset-Generator\cabinet_interactive_report.json")
+```
+
+Change the root path if the cabinet was imported under a different prim. The test uses the current stage, does not change UI preferences or camera settings, and yields to Kit asynchronously. It adds test drives and a physics scene if missing to the session layer; these opinions remain until the stage is reopened or the session layer is cleared. Do not save or flatten test opinions into the asset. To interrupt, run `interactive_test.cancel()`. Other dynamic objects in the stage may also simulate. Use a dedicated test stage.
+
+### Standalone mode (batch testing)
+
+Run from the repository root using Isaac Sim 6.2.0's Python launcher:
+
+```powershell
+& 'D:\IsaacSim\python.bat' simulation/run_cabinet.py 'D:\Assets\Cabinet_000.usda' --headless --report cabinet_report.json
+```
+
+Omit `--headless` to keep the simulator window open. The script creates a separate stage, references the exported asset, adds temporary position drives, discovers the articulation, exercises each joint and records target and actual positions. Angular runtime values are radians; linear values are meters. The report records authored masses, not independently measured runtime masses. This is a smoke test, not a collision or dynamics validation suite. The initial standalone smoke test passed user testing (four links, three DOFs, midpoint errors below 0.15%). The refactored interactive smoke test passed, but transient inactive-drawer motion required contact tuning. All 10 contact-fix acceptance checks passed in user testing. Both modes produced identical sampled target-joint positions for Cabinet_004.usda (door error 0.1075 degrees; drawer errors 0.1731 mm). This does not establish trajectory-level accuracy.
+
+### Contact fix acceptance checklist
+
+- Regenerate and export the default 3 mm cabinet; verify 0.0005 m contact offset and zero rest offset on every collider, with collision enabled.
+- Generate 1 mm and 6 mm clearance cabinets; verify contact offsets of approximately 0.000166667 m and 0.001 m.
+- Change UI clearance without regenerating; export must retain the original asset clearance.
+- Open a fresh exported stage without session overrides; run interactive motion test and inspect inactive drawers, base stability and visible interference.
+- Verify interactive report and automatic stop; run standalone headless on the same asset and compare sampled positions.
+- Repeat motion tests for alternate clearances; document failures rather than assuming the heuristic works universally.
 
 ## Version history
+
+### v0.0.8 — Isaac Sim Integration
+- Shared Isaac Sim 6.2 articulation smoke test with standalone and interactive entry points.
+- Temporary position drives, joint-state sampling and JSON report.
+- Clearance-dependent PhysX contact offsets; collision remains enabled.
+- PR #7; all 10 regression checks passed.
 
 ### v0.0.7 — USD Physics Export
 - Standalone USDA export with physics schemas and fixed-base articulation.

@@ -102,6 +102,8 @@ def generate_cabinet(context, s, layout):
         configure_joint(door_root, body, "revolute", -110.0, 0.0)
     # Store basic asset metadata on the root for later pipeline stages.
     root["simready_asset_type"] = "cabinet"
+    # Preserve generation clearance, independent of later UI edits.
+    root["clearance_m"] = gap
     root["drawer_count"] = s.drawer_count
     root["has_door"] = s.has_door
     generate_colliders(root, coll)
