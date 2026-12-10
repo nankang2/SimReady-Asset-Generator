@@ -16,3 +16,6 @@ class SIMREADY_PG_settings(bpy.types.PropertyGroup):
     drawer_zone_ratio: FloatProperty(name="Drawer Zone Ratio", default=0.5, min=0.2, max=0.8, subtype="FACTOR")
     # Optional simplified handle geometry.
     add_handles: BoolProperty(name="Generate Handles", default=True)
+    # Density assumptions for generated solid panels and handles, in kg/m^3.
+    panel_density: FloatProperty(name="Panel Density (kg/m³)", default=650.0, min=1.0, max=30000.0)
+    handle_density: FloatProperty(name="Handle Density (kg/m³)", default=2700.0, min=1.0, max=30000.0)
