@@ -213,7 +213,28 @@ The opening trajectories oscillate and then repeat an identical position outside
 - Keep original USD files, four-second phases and existing tolerances unchanged; write reports to separate output paths.
 - Regress all ten assets, add analytical unit tests, and compare errors and pass rates. Do not claim physical calibration or guaranteed improvement.
 
+## PR #10 experiment execution (in development)
+
+Use the original dataset, not a regenerated one. From PowerShell:
+
+```powershell
+python -m unittest discover -s tests -v
+foreach ($mode in @("baseline","sleep-off","adaptive")) {
+    python scripts/validate_batch.py datasets/seed42 --isaac-python "D:\IsaacSim\python.bat" --mode $mode --output "datasets/seed42/experiments/$mode"
+}
+python scripts/compare_experiments.py datasets/seed42/experiments/baseline/summary.json datasets/seed42/experiments/sleep-off/summary.json datasets/seed42/experiments/adaptive/summary.json --output datasets/seed42/experiments/comparison.json
+```
+
+Expected 23 unit tests. Baseline retains original gains; sleep-off authors zero articulation sleep threshold (runtime effectiveness must be verified); adaptive changes linear gains only, using authored moving-link mass, omega=8 rad/s and damping ratio=1. Max force remains 100 N and angular drives remain unchanged. These are provisional experimental settings, not calibrated actuator properties. Reports record authored drive settings, sleep threshold and opening/closing diagnostics. Identical sample tails are not direct sleep-state measurements. Settling time means the first sampled time after the last out-of-band sample through the end of the finite observation window; null means not settled. Existing acceptance checks and four-second phases remain unchanged. No asset files are rewritten. Runtime compatibility and experiment outcomes are pending.
+
 ## Version history
+
+### v0.0.11 — Adaptive Physics Configuration & Dynamics Diagnostics (in development)
+- Opt-in baseline, zero-sleep-threshold and mass-aware linear drive experiments.
+- Overshoot, final error, sampled settling time and identical-tail diagnostics.
+- Separate batch outputs and comparison report; six new unit tests.
+- Direct runtime sleep-state instrumentation and simulator acceptance pending.
+
 
 ### v0.0.10 — Domain Randomization & Batch Generation
 - Seeded layout-constrained sampling, batch USDA export and manifest.
