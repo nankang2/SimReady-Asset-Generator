@@ -28,7 +28,7 @@ flowchart LR
 | OpenUSD Physics export | Implemented; export and Isaac Sim opening tests passed |
 | Isaac Sim integration | All 10 user acceptance checks passed |
 | Automated validation | Accepted; 10 unit tests and 229 checks in each launch mode passed in user testing |
-| Domain randomization and batch generation | Implemented; end-to-end testing pending |
+| Domain randomization and batch generation | End-to-end batch tested; final acceptance pending |
 
 ### Procedural geometry
 
@@ -190,14 +190,35 @@ Use a new output directory for each run. The sampler uses a local seeded RNG and
 
 The manifest records all sampled configurations and export outcomes. validation/summary.json records passed, failed, export_error and runtime_error statuses, pass rate over all requested assets, failed checks and report/log names. Assets and logs are retained, not deleted. A completed batch may contain failures; inspect the summary. New directories prevent stale report reuse. Process isolation does not guarantee cleanup of every external process in all crash scenarios.
 
-Run `python -m unittest discover -s tests -v` for the 17 expected tests. Blender and Isaac Sim end-to-end execution remains pending. Existing PR #8 validation limitations still apply; this is asset parameter randomization, not sensor or environment randomization.
+Run `python -m unittest discover -s tests -v` for the 17 expected tests. Seed 42 end-to-end execution completed: 10/10 exports, 6/10 validation passes, 4 validation failures, zero reported runtime/export errors. Unit-test output and memory-cleanup measurements remain pending. Existing PR #8 validation limitations still apply; this is asset parameter randomization, not sensor or environment randomization.
+
+### Seed 42 baseline (10 assets)
+
+All four failures were single-drawer, no-door layouts. The only reported failed check was target_position_error (1 mm tolerance).
+
+| Asset | Drawer mass (kg) | Final error (mm) | Peak overshoot (mm) |
+| --- | ---: | ---: | ---: |
+| 0001 | 22.53 | 2.051 | 33.76 |
+| 0005 | 36.57 | 4.963 | 73.14 |
+| 0006 | 17.53 | 1.376 | 35.91 |
+| 0008 | 25.28 | 1.928 | 54.44 |
+
+The opening trajectories oscillate and then repeat an identical position outside tolerance. Fixed force-drive gains and premature sleep are hypotheses; tensor refresh and actual sleep state have not been independently verified. Preserve the original local datasets/seed42 assets, manifest, reports and logs. No tolerance or asset changes are part of this baseline. The 60% pass rate describes this sample only, not general asset quality.
+
+### Planned PR #10 — Adaptive Physics Configuration & Dynamics Diagnostics
+
+- Preserve baseline defaults and add opt-in experiment configurations.
+- Compare baseline, sleep-only change, and mass-aware linear drive independently; record actual gains, force limits, sleep settings and runtime state where available.
+- Measure peak overshoot, final error and sustained settling time from sampled trajectories; flag repeated samples without assuming sleep.
+- Keep original USD files, four-second phases and existing tolerances unchanged; write reports to separate output paths.
+- Regress all ten assets, add analytical unit tests, and compare errors and pass rates. Do not claim physical calibration or guaranteed improvement.
 
 ## Version history
 
 ### v0.0.10 — Domain Randomization & Batch Generation (in development)
 - Seeded layout-constrained sampling, batch USDA export and manifest.
 - Per-asset Blender cleanup, isolated headless validation and dataset summary.
-- Randomization and report classification unit tests; runtime acceptance pending.
+- Randomization and report classification unit tests; Seed 42 batch execution verified; final acceptance pending.
 
 
 ### v0.0.9 — Automated Validation
