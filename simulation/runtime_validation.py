@@ -1,7 +1,7 @@
 """Runtime tensor checks and conservative closed-pose collision checks."""
 import numpy as np
 from pxr import Usd, UsdPhysics, UsdGeom, PhysxSchema, Gf
-import omni.physics.tensors as tensors
+from isaacsim.core.experimental.prims import RigidPrim
 
 def check(name, metric, value, threshold, unit):
     value = float(value)
@@ -48,28 +48,37 @@ def inspect_asset(stage, root_path):
     return expected, checks
 
 class RuntimeChecks:
-    def __init__(self, expected, root_path):
-        self.sim = tensors.create_simulation_view("numpy")
-        self.views = {p:self.sim.create_rigid_body_view(p) for p in expected}
+    def __init__(self, expected, root_path, robot):
+        self.robot = robot
+        names = list(robot.link_names)
+        if not robot.is_physics_tensor_entity_valid():
+            raise RuntimeError("Articulation tensor entity is not valid")
+        masses = robot.get_link_masses().numpy().reshape(-1)
+        coms, orientations = robot.get_link_coms()
+        coms = coms.numpy().reshape(-1, 3)
+        inertias = robot.get_link_inertias().numpy().reshape(-1, 9)
+        if set(names) != {p.rsplit("/", 1)[-1] for p in expected}:
+            raise RuntimeError("Runtime link names do not match authored mass links")
         self.checks = []
         self.values = {}
         for p, (mass, com, inertia) in expected.items():
-            v = self.views[p]
-            if v.count != 1:
-                raise RuntimeError("Expected one runtime rigid body: "+p)
-            m = float(np.asarray(v.get_masses()).reshape(-1)[0])
-            c = np.asarray(v.get_coms()).reshape(-1,7)[0,:3]
-            I = np.asarray(v.get_inertias()).reshape(-1,9)[0].reshape(3,3,order="F")
+            i = names.index(p.rsplit("/", 1)[-1])
+            m = float(masses[i])
+            c = coms[i]
+            I = inertias[i].reshape(3,3)
             self.values[p] = dict(mass_kg=m, com_m=c.tolist(), inertia_kg_m2=I.tolist())
             self.checks.extend([
                 check(p,"runtime_mass_relative_error",abs(m-mass)/mass*100,0.1,"%"),
                 check(p,"runtime_com_error",np.linalg.norm(c-com)*1000,0.1,"mm"),
                 check(p,"runtime_inertia_relative_error",np.linalg.norm(I-inertia)/np.linalg.norm(inertia)*100,0.1,"%")])
-        self.base = self.views[root_path+"/Body"]
+        self.base = RigidPrim(root_path+"/Body")
         self.initial = self.pose()
         self.drift = self.angle = 0.
     def pose(self):
-        return np.asarray(self.base.get_transforms()).reshape(-1,7)[0].copy()
+        if not self.base.is_physics_tensor_entity_valid():
+            raise RuntimeError("Base tensor entity is not valid")
+        p, q = self.base.get_world_poses()
+        return np.concatenate((p.numpy().reshape(-1,3)[0], q.numpy().reshape(-1,4)[0])).astype(float)
     def sample(self):
         p = self.pose()
         self.drift = max(self.drift, float(np.linalg.norm(p[:3]-self.initial[:3])*1000))
