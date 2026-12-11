@@ -20,14 +20,16 @@ def main():
     parser.add_argument("dataset", type=Path)
     parser.add_argument("--isaac-python", type=Path, required=True)
     parser.add_argument("--timeout", type=int, default=600)
+    parser.add_argument("--mode", choices=("baseline", "sleep-off", "adaptive"), default="baseline")
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     dataset = args.dataset.resolve()
     launcher = args.isaac_python.resolve()
     if not launcher.is_file() or args.timeout <= 0:
         parser.error("Invalid Isaac launcher or timeout")
     manifest = json.loads((dataset / "manifest.json").read_text(encoding="utf-8"))
-    output = dataset / "validation"
-    output.mkdir(exist_ok=False)
+    output = args.output.resolve() if args.output else dataset / "validation"
+    output.mkdir(parents=True, exist_ok=False)
     runner = Path(__file__).resolve().parents[1] / "simulation" / "run_cabinet.py"
     records = []
     for entry in manifest["assets"]:
@@ -38,7 +40,7 @@ def main():
             report = output / (asset.stem + ".json")
             log = output / (asset.stem + ".log")
             record.update(status="runtime_error", report=report.name, log=log.name)
-            cmd = [str(launcher), str(runner), str(asset), "--headless", "--report", str(report)]
+            cmd = [str(launcher), str(runner), str(asset), "--headless", "--report", str(report), "--mode", args.mode]
             if sys.platform == "win32" and launcher.suffix.lower() in (".bat", ".cmd"):
                 cmd = ["cmd.exe", "/d", "/c", subprocess.list2cmdline(cmd)]
             try:
@@ -57,12 +59,13 @@ def main():
                     raise RuntimeError(f"Simulator exit code {rc}")
                 data = json.loads(report.read_text(encoding="utf-8"))
                 record["status"] = classify(data)
+                record["diagnostics"] = [{"joint": m["joint"], **m["diagnostics"]} for m in data["motion"]]
                 record["failed_checks"] = [c for c in data["validation"]["checks"] if not c["passed"]]
             except Exception as exc:
                 record["error"] = repr(exc)
         records.append(record)
         counts = Counter(r["status"] for r in records)
-        summary = dict(seed=manifest["seed"], total=len(manifest["assets"]),
+        summary = dict(mode=args.mode, seed=manifest["seed"], total=len(manifest["assets"]),
                        processed=len(records), counts=dict(counts),
                        pass_rate=counts["passed"]/len(manifest["assets"]), assets=records)
         (output / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
