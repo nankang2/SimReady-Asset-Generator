@@ -27,7 +27,7 @@ flowchart LR
 | Composite mass, COM and inertia tensor | Implemented; analytical and Blender tests passed |
 | OpenUSD Physics export | Implemented; export and Isaac Sim opening tests passed |
 | Isaac Sim integration | All 10 user acceptance checks passed |
-| Automated validation | Planned |
+| Automated validation | Accepted; 10 unit tests and 229 checks in each launch mode passed in user testing |
 | Domain randomization and batch generation | Planned |
 
 ### Procedural geometry
@@ -107,8 +107,11 @@ simulation/
   cabinet_sim.py        Shared drive setup and motion test
   run_cabinet.py        Standalone launcher
   interactive_test.py   In-session asynchronous launcher
+  validation.py         Joint trajectory checks
+  runtime_validation.py Runtime tensor and static collision checks
 tests/
   test_mass.py          Analytical mass regression tests
+  test_validation.py    Positive and negative trajectory tests
 ```
 
 ## Testing
@@ -127,7 +130,7 @@ Tests cover a single cuboid, overlapping volumes, mixed densities and off-diagon
 - Mass calculations assume generated, unedited, axis-aligned cuboids and one Blender unit per meter.
 - Mixed-density overlaps use the higher density as a deterministic modeling assumption.
 - Material densities are estimates, not measured properties. Mass metadata does not automatically update after manual geometry edits or scaling.
-- Joint motion and contact behavior passed manual smoke tests; automated trajectory and physical accuracy validation remain pending.
+- Joint motion and contact behavior passed manual smoke tests; automated sampled trajectory checks passed; real-world physical accuracy remains unverified.
 - USDA export and opening in Isaac Sim passed user testing; full dynamics validation remains pending. No joint drives, materials or general mesh export.
 
 ## Isaac Sim integration (PR #7)
@@ -155,7 +158,7 @@ Run from the repository root using Isaac Sim 6.2.0's Python launcher:
 & 'D:\IsaacSim\python.bat' simulation/run_cabinet.py 'D:\Assets\Cabinet_000.usda' --headless --report cabinet_report.json
 ```
 
-Omit `--headless` to keep the simulator window open. The script creates a separate stage, references the exported asset, adds temporary position drives, discovers the articulation, exercises each joint and records target and actual positions. Angular runtime values are radians; linear values are meters. The report records authored masses, not independently measured runtime masses. This is a smoke test, not a collision or dynamics validation suite. The initial standalone smoke test passed user testing (four links, three DOFs, midpoint errors below 0.15%). The refactored interactive smoke test passed, but transient inactive-drawer motion required contact tuning. All 10 contact-fix acceptance checks passed in user testing. Both modes produced identical sampled target-joint positions for Cabinet_004.usda (door error 0.1075 degrees; drawer errors 0.1731 mm). This does not establish trajectory-level accuracy.
+Omit `--headless` to keep the simulator window open. The script creates a separate stage, references the exported asset, adds temporary position drives, discovers the articulation, exercises each joint and records target and actual positions. Angular runtime values are radians; linear values are meters. The original PR #7 smoke test recorded authored masses; PR #8 extends it with runtime tensor and static collision checks as described below. The initial standalone smoke test passed user testing (four links, three DOFs, midpoint errors below 0.15%). The refactored interactive smoke test passed, but transient inactive-drawer motion required contact tuning. All 10 contact-fix acceptance checks passed in user testing. Both modes produced identical sampled target-joint positions for Cabinet_004.usda (door error 0.1075 degrees; drawer errors 0.1731 mm). This does not establish trajectory-level accuracy.
 
 ### Contact fix acceptance checklist
 
@@ -166,7 +169,21 @@ Omit `--headless` to keep the simulator window open. The script creates a separa
 - Verify interactive report and automatic stop; run standalone headless on the same asset and compare sampled positions.
 - Repeat motion tests for alternate clearances; document failures rather than assuming the heuristic works universally.
 
+## Automated validation (PR #8)
+
+Both launchers now attempt post-physics-step sampling, with four simulated seconds per opening/closing phase. Reports include step durations, joint trajectories, runtime tensor mass/COM/inertia comparisons, base drift, collision configuration and closed-pose cross-link AABB overlap checks. User acceptance: Cabinet_004.usda passed 229/229 checks in both Interactive and Standalone Headless modes on Isaac Sim 6.2.0; all 10 pure Python tests passed.
+
+Provisional tolerances: target/close 0.5 degrees or 1 mm; inactive joint 0.2 degrees or 0.5 mm; limit violation 0.1 degrees or 0.1 mm; base drift 0.1 mm/0.1 degrees; runtime mass and inertia relative error 0.1%, COM 0.1 mm. Closed-pose overlap tolerance 0.1 mm. These are engineering choices, not measured physical accuracy.
+
+Collision checks are conservative static bounds checks for generated cuboids, not swept collision or contact-force validation. Adjacent-link collision filtering remains as exported. Runtime tensor comparisons passed on the tested cabinet. Repeated settled samples do not establish independent tensor refresh at every physics step. Dynamic collision, overshoot and settling-time checks remain future work. Base drift is relative to the first runtime sample. Run the pure Python unit tests with `python -m unittest discover -s tests`.
+
 ## Version history
+
+### v0.0.9 — Automated Validation
+- Joint trajectory checks and negative-case unit tests.
+- Post-step sampling, runtime mass properties, base drift and static collision checks.
+- PR #8; user acceptance passed in both modes.
+
 
 ### v0.0.8 — Isaac Sim Integration
 - Shared Isaac Sim 6.2 articulation smoke test with standalone and interactive entry points.

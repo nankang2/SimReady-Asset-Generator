@@ -5,6 +5,10 @@ from pathlib import Path
 import numpy as np
 from pxr import Usd, UsdPhysics, Gf
 from isaacsim.core.experimental.prims import Articulation
+from validation import validate_motion
+from runtime_validation import inspect_asset, RuntimeChecks
+import omni.usd
+import omni.physx
 
 def prepare(stage, root_path):
     root = stage.GetPrimAtPath(root_path)
@@ -41,6 +45,8 @@ def prepare(stage, root_path):
     return joints, masses
 
 def exercise(root_path, joints, masses, asset, report_path):
+    stage = omni.usd.get_context().get_stage()
+    expected, asset_checks = inspect_asset(stage, root_path)
     # Yield control to the caller instead of recursively updating Kit.
     for _ in range(10):
         yield
@@ -54,22 +60,65 @@ def exercise(root_path, joints, masses, asset, report_path):
     print("DOFs:", names, "Links:", robot.link_names)
     report = {"asset": str(asset), "dof_names": names,
               "link_names": list(robot.link_names), "authored_masses_kg": masses,
-              "motion": []}
-    # Exercise one joint at a time using drives, not teleportation.
-    for i, name in enumerate(names):
-        target = np.zeros((1, len(names)), dtype=np.float32)
-        lo, hi = joints[name]
-        target[0, i] = (lo + hi) / 2
-        robot.set_dof_position_targets(target)
-        for _ in range(240):
+              "motion": [], "validation": {"sampling": "PhysX post-step callback", "checks": asset_checks}}
+    angular_names = {p.GetName() for p in Usd.PrimRange(stage.GetPrimAtPath(root_path)) if p.IsA(UsdPhysics.RevoluteJoint)}
+    runtime = RuntimeChecks(expected, root_path, robot)
+    report["runtime_properties"] = runtime.values
+    def sample():
+        return np.asarray(robot.get_dof_positions().numpy()).reshape(-1).tolist()
+    # Collect post-step samples; use simulated seconds rather than render updates.
+    samples, times, errors = [], [], []
+    def on_step(dt):
+        try:
+            samples.append(sample())
+            times.append(float(dt))
+            runtime.sample()
+        except Exception as exc:
+            errors.append(repr(exc))
+    def phase():
+        samples.clear()
+        times.clear()
+        for _ in range(20000):
+            if errors:
+                raise RuntimeError(errors[0])
+            if sum(times) >= 4.0:
+                return
             yield
-        actual = np.asarray(robot.get_dof_positions().numpy()).reshape(-1)
-        report["motion"].append({"joint": name, "target": target[0].tolist(),
-                                 "actual": actual.tolist()})
-        print(name, "target:", target[0], "actual:", actual)
-        robot.set_dof_position_targets(np.zeros_like(target))
-        for _ in range(240):
-            yield
+        raise RuntimeError("Physics sampling timeout")
+    subscription = omni.physx.get_physx_interface().subscribe_physics_on_step_events(on_step, False, 0)
+    try:
+        # Exercise one joint at a time using drives, not teleportation.
+        for i, name in enumerate(names):
+            target = np.zeros((1, len(names)), dtype=np.float32)
+            lo, hi = joints[name]
+            target[0, i] = (lo + hi) / 2
+            robot.set_dof_position_targets(target)
+            initial = sample()
+            yield from phase()
+            opening = [initial] + samples.copy()
+            opening_dt = times.copy()
+            actual = np.asarray(opening[-1])
+            report["motion"].append({"joint": name, "target": target[0].tolist(),
+                                     "actual": actual.tolist()})
+            print(name, "target:", target[0], "actual:", actual)
+            robot.set_dof_position_targets(np.zeros_like(target))
+            initial = sample()
+            yield from phase()
+            closing = [initial] + samples.copy()
+            closing_dt = times.copy()
+            checks = validate_motion(names, joints, target[0].tolist(), opening, closing, angular_names, i)
+            for check in checks:
+                check["commanded_joint"] = name
+            report["validation"]["checks"].extend(checks)
+            report["motion"][-1]["opening_samples"] = opening
+            report["motion"][-1]["closing_samples"] = closing
+            report["motion"][-1]["opening_step_dt_s"] = opening_dt
+            report["motion"][-1]["closing_step_dt_s"] = closing_dt
 
+    finally:
+        subscription = None
+    report["validation"]["checks"].extend(runtime.finish())
+    report["validation"]["passed"] = all(c["passed"] for c in report["validation"]["checks"])
+    print("Validation:", "PASS" if report["validation"]["passed"] else "FAIL")
     Path(report_path).write_text(json.dumps(report, indent=2), encoding="utf-8")
     print("Report:", Path(report_path).resolve())
