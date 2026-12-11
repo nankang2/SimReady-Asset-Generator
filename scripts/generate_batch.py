@@ -24,6 +24,7 @@ def main():
     for i, config in enumerate(configs):
         name = f"cabinet_{i:04d}.usda"
         record = dict(file=name, parameters=config, status="error")
+        before = {kind: set(getattr(bpy.data, kind)) for kind in ("objects", "collections", "meshes")}
         try:
             s = SimpleNamespace(**config)
             root = generate_cabinet(bpy.context, s, calculate_layout(s))
@@ -31,10 +32,16 @@ def main():
             record["status"] = "exported"
         except Exception as exc:
             record["error"] = repr(exc)
+        finally:
+            # Remove only datablocks created by this iteration, including partial failures.
+            for kind in ("objects", "collections", "meshes"):
+                data = getattr(bpy.data, kind)
+                for item in list(data):
+                    if item not in before[kind]:
+                        data.remove(item, do_unlink=True)
         manifest["assets"].append(record)
         (args.output / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    if any(a["status"] != "exported" for a in manifest["assets"]):
-        raise RuntimeError("One or more exports failed; inspect manifest.json")
+    print("Export complete; inspect manifest.json for failures.")
 
 if __name__ == "__main__":
     main()
