@@ -62,7 +62,7 @@ def exercise(root_path, joints, masses, asset, report_path):
               "link_names": list(robot.link_names), "authored_masses_kg": masses,
               "motion": [], "validation": {"sampling": "PhysX post-step callback", "checks": asset_checks}}
     angular_names = {p.GetName() for p in Usd.PrimRange(stage.GetPrimAtPath(root_path)) if p.IsA(UsdPhysics.RevoluteJoint)}
-    runtime = RuntimeChecks(expected, root_path)
+    runtime = RuntimeChecks(expected, root_path, robot)
     report["runtime_properties"] = runtime.values
     def sample():
         return np.asarray(robot.get_dof_positions().numpy()).reshape(-1).tolist()
