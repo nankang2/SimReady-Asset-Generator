@@ -27,7 +27,7 @@ flowchart LR
 | Composite mass, COM and inertia tensor | Implemented; analytical and Blender tests passed |
 | OpenUSD Physics export | Implemented; export and Isaac Sim opening tests passed |
 | Isaac Sim integration | All 10 user acceptance checks passed |
-| Automated validation | Planned |
+| Automated validation | Initial trajectory test passed; expanded runtime checks pending |
 | Domain randomization and batch generation | Planned |
 
 ### Procedural geometry
@@ -166,7 +166,21 @@ Omit `--headless` to keep the simulator window open. The script creates a separa
 - Verify interactive report and automatic stop; run standalone headless on the same asset and compare sampled positions.
 - Repeat motion tests for alternate clearances; document failures rather than assuming the heuristic works universally.
 
+## Automated validation (PR #8)
+
+Both launchers now attempt post-physics-step sampling, with four simulated seconds per opening/closing phase. Reports include step durations, joint trajectories, runtime tensor mass/COM/inertia comparisons, base drift, collision configuration and closed-pose cross-link AABB overlap checks. Initial Kit-update trajectory test passed; expanded implementation requires Isaac Sim 6.2 runtime testing.
+
+Provisional tolerances: target/close 0.5 degrees or 1 mm; inactive joint 0.2 degrees or 0.5 mm; limit violation 0.1 degrees or 0.1 mm; base drift 0.1 mm/0.1 degrees; runtime mass and inertia relative error 0.1%, COM 0.1 mm. Closed-pose overlap tolerance 0.1 mm. These are engineering choices, not measured physical accuracy.
+
+Collision checks are conservative static bounds checks for generated cuboids, not swept collision or contact-force validation. Adjacent-link collision filtering remains as exported. Runtime tensor frame conventions and callback compatibility must be verified on the target installation. Base drift is relative to the first runtime sample. Run the pure Python unit tests with `python -m unittest discover -s tests`.
+
 ## Version history
+
+### v0.0.9 — Automated Validation (in development)
+- Joint trajectory checks and negative-case unit tests.
+- Post-step sampling, runtime mass properties, base drift and static collision checks.
+- PR #8; expanded runtime regression pending.
+
 
 ### v0.0.8 — Isaac Sim Integration
 - Shared Isaac Sim 6.2 articulation smoke test with standalone and interactive entry points.
