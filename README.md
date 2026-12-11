@@ -28,7 +28,7 @@ flowchart LR
 | OpenUSD Physics export | Implemented; export and Isaac Sim opening tests passed |
 | Isaac Sim integration | All 10 user acceptance checks passed |
 | Automated validation | Accepted; 10 unit tests and 229 checks in each launch mode passed in user testing |
-| Domain randomization and batch generation | End-to-end batch tested; final acceptance pending |
+| Domain randomization and batch generation | 17 unit tests passed; Seed 42 batch completed (6/10 physics passes) |
 
 ### Procedural geometry
 
@@ -190,7 +190,7 @@ Use a new output directory for each run. The sampler uses a local seeded RNG and
 
 The manifest records all sampled configurations and export outcomes. validation/summary.json records passed, failed, export_error and runtime_error statuses, pass rate over all requested assets, failed checks and report/log names. Assets and logs are retained, not deleted. A completed batch may contain failures; inspect the summary. New directories prevent stale report reuse. Process isolation does not guarantee cleanup of every external process in all crash scenarios.
 
-Run `python -m unittest discover -s tests -v` for the 17 expected tests. Seed 42 end-to-end execution completed: 10/10 exports, 6/10 validation passes, 4 validation failures, zero reported runtime/export errors. Unit-test output and memory-cleanup measurements remain pending. Existing PR #8 validation limitations still apply; this is asset parameter randomization, not sensor or environment randomization.
+Run `python -m unittest discover -s tests -v` for the 17 expected tests. Seed 42 end-to-end execution completed: 10/10 exports, 6/10 validation passes, 4 validation failures, zero reported runtime/export errors. All 17 unit tests passed in user testing. SHA256 baseline recording command completed without reported errors; hash contents and memory-cleanup performance have not been independently verified. Existing PR #8 validation limitations still apply; this is asset parameter randomization, not sensor or environment randomization.
 
 ### Seed 42 baseline (10 assets)
 
@@ -215,10 +215,10 @@ The opening trajectories oscillate and then repeat an identical position outside
 
 ## Version history
 
-### v0.0.10 — Domain Randomization & Batch Generation (in development)
+### v0.0.10 — Domain Randomization & Batch Generation
 - Seeded layout-constrained sampling, batch USDA export and manifest.
 - Per-asset Blender cleanup, isolated headless validation and dataset summary.
-- Randomization and report classification unit tests; Seed 42 batch execution verified; final acceptance pending.
+- Randomization and report classification unit tests; Seed 42 batch execution and all 17 unit tests passed functional acceptance; physics failures retained for PR #10.
 
 
 ### v0.0.9 — Automated Validation
