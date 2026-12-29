@@ -14,6 +14,8 @@ Target: 90 seconds, 1920×1080, 30 fps, English captions, optional narration. Re
 | 70–84 | Show actual comparison report and a 60% / 100% / 100% chart | Controlled experiment: unchanged assets and tolerances |
 | 84–90 | Architecture overview and project title | Blender Python • OpenUSD • Isaac Sim |
 
+The [automated demo generator](automated-demo.md) produces a separate edited cut using rendered geometry, live Isaac viewport frames, and report-derived slides. This storyboard remains available for manual recording of the actual Blender and Isaac UI.
+
 ## Capture checklist
 
 - Use OBS or another screen recorder. Capture the application window, hide notifications and personal paths where possible. Use consistent viewport framing and readable UI scale.

@@ -70,7 +70,15 @@ Use new output directories. For controlled experiments on the original dataset, 
 
 ## Demonstration
 
-[Demo recording plan](docs/demo-plan.md). Actual footage and screenshots are pending.
+Generate a silent 90-second portfolio montage from the existing Seed 42 results and a freshly generated demo cabinet. After installing Pillow, FFmpeg and the local Blender/Isaac Sim dependencies:
+
+```powershell
+python scripts/generate_demo.py
+```
+
+The script captures Blender-generated renders and kinematic motion, attempts real Isaac Sim viewport capture using the existing adaptive test, builds charts from the original comparison report and assembles MP4 + SRT. Original assets and results are read-only; output goes under `output/`.
+
+[Automated demo setup, options and test status](docs/automated-demo.md) · [Manual recording plan](docs/demo-plan.md). Windows Isaac Sim capture and final media acceptance are pending.
 
 ## Scope and limitations
 
@@ -82,7 +90,8 @@ Generated cuboids only; no general mesh/material exporter. Estimated densities a
 
 ### v0.0.12 — Portfolio & Pipeline Demonstration (in development)
 - Architecture, concise project README and demo recording plan.
-- Actual media and final review pending.
+- Automated Demo Generator: Blender background renders, Isaac Sim viewport capture worker, experiment cards, English SRT and FFmpeg assembly.
+- 28/28 pure-Python tests pass; Windows/Isaac Sim capture and final media review pending.
 
 ### v0.0.11 — Adaptive Physics Configuration & Dynamics Diagnostics
 - Opt-in baseline, zero-sleep-threshold and mass-aware linear drive experiments.
