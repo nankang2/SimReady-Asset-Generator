@@ -30,52 +30,129 @@ def build(config):
     return generate_cabinet(bpy.context, settings, calculate_layout(settings))
 
 
-def render(root, path, size=960, framing=None):
+def studio_material(name, color, roughness):
+    material = bpy.data.materials.get(name)
+    if material is None:
+        material = bpy.data.materials.new(name)
+        material.use_nodes = True
+        node = material.node_tree.nodes["Principled BSDF"]
+        node.inputs["Base Color"].default_value = (*color, 1)
+        node.inputs["Roughness"].default_value = roughness
+    return material
+
+
+def prepare_studio(meshes):
+    """Render-only materials and 1.4 mm bevels, never applied to exported meshes."""
+    body = studio_material("Demo body", (.24, .25, .26), .47)
+    face = studio_material("Demo face", (.20, .21, .22), .47)
+    handle = studio_material("Demo handle", (.28, .29, .30), .32)
+    for obj in meshes:
+        if obj.get("geometry_role") != "visual":
+            continue
+        name = obj.get("component_id", "")
+        obj.data.materials.clear()
+        obj.data.materials.append(handle if name.endswith("Handle") else
+                                  face if name.endswith("Face") else body)
+        if obj.modifiers.get("Demo edge highlights") is None:
+            bevel = obj.modifiers.new("Demo edge highlights", "BEVEL")
+            bevel.width = .0014
+            bevel.segments = 3
+            bevel.limit_method = "ANGLE"
+            bevel.harden_normals = True
+            normals = obj.modifiers.new("Demo weighted normals", "WEIGHTED_NORMAL")
+            normals.keep_sharp = True
+
+
+def studio_lights(scene, target, extent):
+    """Scale light rig with the asset, with no ground plane or floor shadow."""
+    scale = extent / 1.12
+    lights = []
+    for name, offset, energy, size in (
+            ("Demo key", (-1.2, -1.8, 1.8), 135, 1.5),
+            ("Demo fill", (1.5, -.8, 1.1), 35, 1.4),
+            ("Demo rim", (.2, 1.5, 1.8), 75, 1.2)):
+        data = bpy.data.lights.new(name, "AREA")
+        data.energy = energy * scale**2
+        data.shape = "DISK"
+        data.size = size * scale
+        light = bpy.data.objects.new(name, data)
+        scene.collection.objects.link(light)
+        light.location = target + Vector(offset) * scale
+        light.rotation_euler = (target-light.location).to_track_quat("-Z", "Y").to_euler()
+        lights.append(light)
+    return lights
+
+
+def render(root, path, size=960, framing=None, quality="still", wire=False):
     scene = bpy.context.scene
-    scene.render.engine = 'BLENDER_WORKBENCH'
-    scene.render.resolution_x = size
-    scene.render.resolution_y = size
-    scene.render.resolution_percentage = 100
-    scene.render.image_settings.file_format = 'PNG'
-    scene.render.image_settings.color_mode = 'RGBA'
-    scene.render.film_transparent = True
-    shading = scene.display.shading
-    shading.light = 'STUDIO'
-    shading.color_type = 'OBJECT'
-    shading.show_shadows = True
-    shading.show_cavity = True
-    shading.cavity_type = 'BOTH'
-    shading.background_type = 'WORLD'
-    scene.world.color = (.85, .85, .83)
     bpy.context.view_layer.update()
     meshes = [obj for obj in root.children_recursive
-              if obj.type == 'MESH' and not obj.hide_render]
+              if obj.type == "MESH" and not obj.hide_render]
     points = [obj.matrix_world @ Vector(v) for obj in meshes for v in obj.bound_box]
+    if not points:
+        raise ValueError("No visible demo geometry")
     low = Vector(tuple(min(p[i] for p in points) for i in range(3)))
     high = Vector(tuple(max(p[i] for p in points) for i in range(3)))
     center = (low + high) / 2
     extent = (high - low).length
+    center.z -= extent * .018
     if framing is not None:
         center, extent = framing
+    scene.render.resolution_x = size
+    scene.render.resolution_y = size
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.film_transparent = True
+    lights = []
+    if wire:
+        # Keep the actual proxy wire view easy to inspect; it is not a beauty render.
+        scene.render.engine = "BLENDER_WORKBENCH"
+        scene.view_settings.exposure = 0
+        shading = scene.display.shading
+        shading.light = "STUDIO"
+        shading.color_type = "OBJECT"
+        shading.show_shadows = True
+        shading.show_cavity = True
+        shading.cavity_type = "BOTH"
+        shading.background_type = "WORLD"
+        for obj in meshes:
+            obj.color = (.18, .29, .35, 1)
+    else:
+        import _cycles
+        scene.render.engine = "CYCLES"
+        scene.cycles.device = "CPU"
+        denoise = bool(getattr(_cycles, "with_openimagedenoise", False))
+        scene.cycles.use_denoising = denoise
+        scene.cycles.samples = ({"still": 64, "motion": 24, "variant": 32} if denoise
+                                else {"still": 96, "motion": 32, "variant": 48})[quality]
+        scene.cycles.use_animated_seed = False
+        scene.world.use_nodes = True
+        background = scene.world.node_tree.nodes["Background"]
+        background.inputs["Color"].default_value = (.75, .75, .75, 1)
+        background.inputs["Strength"].default_value = .38
+        scene.view_settings.view_transform = "AgX"
+        scene.view_settings.exposure = -.10
+        prepare_studio(meshes)
+        lights = studio_lights(scene, center, extent)
     camera = bpy.data.objects.new("DemoCamera", bpy.data.cameras.new("DemoCamera"))
     scene.collection.objects.link(camera)
     scene.camera = camera
-    camera.location = center + Vector((1.4, -2.5, 1.25)).normalized() * extent * 3
-    camera.rotation_euler = (center - camera.location).to_track_quat('-Z', 'Y').to_euler()
-    camera.data.type = 'ORTHO'
-    camera.data.ortho_scale = extent * 1.12
-    for obj in meshes:
-        name = obj.parent.get("component_id", "")
-        obj.color = ((.58, .59, .60, 1) if name.startswith("Drawer")
-                     else (.66, .67, .68, 1) if name.startswith("Door")
-                     else (.73, .74, .75, 1))
-        if obj.get("geometry_role") == "collision":
-            obj.color = (.18, .29, .35, 1)
-    scene.render.filepath = str(path)
-    bpy.ops.render.render(write_still=True)
-    data = camera.data
-    bpy.data.objects.remove(camera, do_unlink=True)
-    bpy.data.cameras.remove(data)
+    camera.location = center + Vector((1.5, -2.8, 1.15)).normalized() * extent * 3
+    camera.rotation_euler = (center - camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera.data.type = "ORTHO"
+    camera.data.ortho_scale = extent * 1.06
+    try:
+        scene.render.filepath = str(path)
+        bpy.ops.render.render(write_still=True)
+    finally:
+        data = camera.data
+        bpy.data.objects.remove(camera, do_unlink=True)
+        bpy.data.cameras.remove(data)
+        for light in lights:
+            data = light.data
+            bpy.data.objects.remove(light, do_unlink=True)
+            bpy.data.lights.remove(data)
     return center.copy(), extent
 
 
@@ -120,7 +197,7 @@ def main():
             link.update_tag()
         bpy.context.scene.frame_set(i + 2)
         bpy.context.view_layer.update()
-        render(root, out / f"preview_{i:04d}.png", args.size, framing)
+        render(root, out / f"preview_{i:04d}.png", min(args.size, 720), framing, quality="motion")
     # Render-only display of actual collision meshes; never change exported colliders.
     for obj in root.children_recursive:
         if obj.get("geometry_role") == "visual":
@@ -131,13 +208,13 @@ def main():
             modifier = obj.modifiers.new("Demo wire display", "WIREFRAME")
             modifier.thickness = .004
             modifier.use_replace = True
-    render(root, out / "collision.png", args.size)
+    render(root, out / "collision.png", args.size, framing, wire=True)
     for i, entry in enumerate(entries[:10]):
         if entry["status"] != "exported":
             continue
         clear()
         root = build(entry["parameters"])
-        render(root, out / f"variant_{i:04d}.png", args.size)
+        render(root, out / f"variant_{i:04d}.png", min(args.size, 480), quality="variant")
     print("Blender demo renders ready", flush=True)
 
 

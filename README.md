@@ -76,7 +76,7 @@ Generate a silent 90-second portfolio montage from the existing Seed 42 results 
 python scripts/generate_demo.py
 ```
 
-The script captures Blender-generated renders and kinematic motion, attempts real Isaac Sim viewport capture using the existing adaptive test, builds charts from the original comparison report and assembles MP4 + SRT. Original assets and results are read-only; output goes under `output/`.
+The script captures Blender-generated studio-lit product renders without ground shadows and kinematic motion, attempts real Isaac Sim viewport capture using the existing adaptive test, builds charts from the original comparison report and assembles MP4 + SRT. Original assets and results are read-only; output goes under `output/`.
 
 [Automated demo setup, options and test status](docs/automated-demo.md) · [Manual recording plan](docs/demo-plan.md). Windows Isaac Sim capture and final media acceptance are pending.
 
@@ -90,7 +90,7 @@ Generated cuboids only; no general mesh/material exporter. Estimated densities a
 
 ### v0.0.12 — Portfolio & Pipeline Demonstration (in development)
 - Architecture, concise project README and demo recording plan.
-- Automated Demo Generator: Blender background renders, Isaac Sim viewport capture worker, experiment cards, English SRT (separate by default) and FFmpeg assembly.
+- Automated Demo Generator: Blender Cycles studio renders and Workbench collision views, Isaac Sim viewport capture worker, experiment cards, English SRT (separate by default) and FFmpeg assembly.
 - 30/30 pure-Python tests pass; Windows/Isaac Sim capture and final media review pending.
 
 ### v0.0.11 — Adaptive Physics Configuration & Dynamics Diagnostics
