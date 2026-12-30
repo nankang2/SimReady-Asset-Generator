@@ -90,8 +90,8 @@ Generated cuboids only; no general mesh/material exporter. Estimated densities a
 
 ### v0.0.12 — Portfolio & Pipeline Demonstration (in development)
 - Architecture, concise project README and demo recording plan.
-- Automated Demo Generator: Blender background renders, Isaac Sim viewport capture worker, experiment cards, English SRT and FFmpeg assembly.
-- 28/28 pure-Python tests pass; Windows/Isaac Sim capture and final media review pending.
+- Automated Demo Generator: Blender background renders, Isaac Sim viewport capture worker, experiment cards, English SRT (separate by default) and FFmpeg assembly.
+- 30/30 pure-Python tests pass; Windows/Isaac Sim capture and final media review pending.
 
 ### v0.0.11 — Adaptive Physics Configuration & Dynamics Diagnostics
 - Opt-in baseline, zero-sleep-threshold and mass-aware linear drive experiments.

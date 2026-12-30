@@ -10,7 +10,7 @@ import sys
 from datetime import datetime
 from pathlib import Path, PureWindowsPath
 
-from demo.presentation import DURATIONS, experiment, read_json, render_cards, subtitles
+from demo.presentation import DURATIONS, FRAME, RUNTIME_MARGIN, RUNTIME_TOP, experiment, read_json, render_cards, subtitles
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKERS = ROOT / "scripts" / "demo"
@@ -97,6 +97,29 @@ def verify_isaac_frames(out, count):
         raise ValueError("Isaac capture appears blank or frozen; inspect the viewport and logs")
 
 
+def reuse_isaac_capture(source, out):
+    """Copy a prior genuine capture only if it belongs to the identical demo USD."""
+    old_asset = source / "blender" / "demo_cabinet.usda"
+    new_asset = out / "blender" / "demo_cabinet.usda"
+    if digest(old_asset) != digest(new_asset):
+        raise ValueError("Previous capture uses a different demo USD; rerun Isaac Sim")
+    status = read_json(source / "demo_manifest.json")
+    capture = read_json(source / "isaac" / "isaac_capture.json")
+    report = read_json(source / "isaac" / "isaac_report.json")
+    passed = report["validation"]["passed"]
+    if (type(passed) is not bool or status["runtime_validation_passed"] is not passed
+            or status["status"] not in ("complete", "captured_validation_failed")
+            or capture["mode"] != "adaptive" or report["experiment"]["mode"] != "adaptive"):
+        raise ValueError("Previous runtime capture is incomplete or inconsistent")
+    verify_isaac_frames(source, capture["frames"])
+    target = out / "isaac"
+    for name in ("isaac_capture.json", "isaac_report.json"):
+        shutil.copy2(source / "isaac" / name, target / name)
+    for i in range(capture["frames"]):
+        name = f"isaac_{i:06d}.png"
+        shutil.copy2(source / "isaac" / name, target / name)
+
+
 def assemble(out, ffmpeg, timeout, skip_isaac, burn, width=1920, durations=DURATIONS):
     # All segments share frame rate, pixel format, aspect and encoder.
     height = width * 9 // 16
@@ -108,6 +131,7 @@ def assemble(out, ffmpeg, timeout, skip_isaac, burn, width=1920, durations=DURAT
     encode = ["-an", "-c:v", "libx264", "-preset", "fast", "-crf", "19",
               "-pix_fmt", "yuv420p", "-r", "30", "-threads", "4"]
     for i, duration in enumerate(durations):
+        video_filter = ["-vf", filters + ",fps=30,tpad=stop_mode=clone:stop_duration=1"]
         if i == 2:
             count = len(list(out.glob("kinematic_*.png")))
             if count < 3:
@@ -119,16 +143,26 @@ def assemble(out, ffmpeg, timeout, skip_isaac, burn, width=1920, durations=DURAT
             count = capture["frames"]
             verify_isaac_frames(out, count)
             source = ["-framerate", str(count / duration), "-start_number", "0",
-                      "-i", "isaac/isaac_%06d.png"]
+                      "-i", "isaac/isaac_%06d.png",
+                      "-loop", "1", "-framerate", "30", "-i", "card_05.png"]
+            top = round(height * RUNTIME_TOP / FRAME[1])
+            margin = round(width * RUNTIME_MARGIN / FRAME[0])
+            slot_w, slot_h = width-2*margin, height-top-margin//2
+            # Canvas is persistent at 30 fps; authentic frames remain uncropped and
+            # are fitted below the unobstructed heading, regardless of viewport aspect.
+            graph = (f"[0:v]scale={slot_w}:{slot_h}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1[scene];"
+                     f"[1:v]scale={width}:{height},setsar=1[canvas];"
+                     f"[canvas][scene]overlay=(W-w)/2:{top}+({slot_h}-h)/2:shortest=1,"
+                     "fps=30,tpad=stop_mode=clone:stop_duration=1[v]")
+            video_filter = ["-filter_complex_threads", "1", "-filter_complex", graph, "-map", "[v]"]
         else:
             source = ["-loop", "1", "-framerate", "30", "-i", f"card_{i:02d}.png"]
-        run(base + source + ["-vf", filters + ",fps=30,tpad=stop_mode=clone:stop_duration=1",
-                             "-frames:v", str(duration*30)] + encode + [f"segment_{i:02d}.mp4"],
+        run(base + source + video_filter + ["-frames:v", str(duration*30)] + encode + [f"segment_{i:02d}.mp4"],
             log, timeout, out)
     (out / "segments.txt").write_text("".join(f"file 'segment_{i:02d}.mp4'\n" for i in range(len(durations))), encoding="ascii")
     concat = base + ["-f", "concat", "-safe", "1", "-i", "segments.txt"]
     if burn:
-        run(concat + ["-vf", "subtitles=demo.srt:force_style='FontSize=21,Outline=2,MarginV=15'"]
+        run(concat + ["-vf", "subtitles=captions_en.srt:force_style='FontName=Arial,FontSize=12,Outline=0,Shadow=0,BorderStyle=3,BackColour=&H60000000,MarginV=18'"]
             + encode + ["-movflags", "+faststart", "demo.mp4"], log, timeout, out)
     else:
         run(concat + ["-c", "copy", "-movflags", "+faststart", "demo.mp4"], log, timeout, out)
@@ -144,21 +178,29 @@ def main():
     p.add_argument("--output", type=Path)
     p.add_argument("--timeout", type=int, default=1800, help="Per worker/FFmpeg process limit, seconds")
     p.add_argument("--skip-isaac", action="store_true", help="Explicitly labeled partial demo")
-    p.add_argument("--no-burn", action="store_true", help="Keep separate SRT; no libass required")
+    captions = p.add_mutually_exclusive_group()
+    captions.add_argument("--burn-subtitles", action="store_true", help="Optional accessible burned captions")
+    captions.add_argument("--no-burn", action="store_true", help="Default behavior; separate SRT")
+    p.add_argument("--reuse-isaac", type=Path, help="Reuse a previous complete demo folder's real Isaac capture")
     p.add_argument("--preview", action="store_true", help="640x360 output, smaller Blender renders")
     args = p.parse_args()
+    if args.skip_isaac and args.reuse_isaac:
+        p.error("--reuse-isaac and --skip-isaac are mutually exclusive")
+    reuse = args.reuse_isaac.resolve() if args.reuse_isaac else None
     dataset = args.dataset.resolve()
     comparison = (args.comparison or dataset / "experiments" / "comparison.json").resolve()
     out = (args.output or ROOT / "output" / ("demo_" + datetime.now().strftime("%Y%m%d_%H%M%S"))).resolve()
     if out == dataset or dataset in out.parents or out.exists() or args.timeout <= 0:
         p.error("Choose a fresh output outside the dataset; timeout must be positive")
+    if reuse and (out == reuse or reuse in out.parents):
+        p.error("Choose an output outside the previous demo folder")
     if out in comparison.parents:
         p.error("Output cannot contain the input comparison")
     try:
         import PIL
         blender = executable(args.blender)
         ffmpeg = executable(args.ffmpeg)
-        isaac = None if args.skip_isaac else executable(args.isaac_python)
+        isaac = None if args.skip_isaac or reuse else executable(args.isaac_python)
         manifest = read_json(dataset / "manifest.json")
         metrics = experiment(manifest, read_json(comparison))
         for entry in manifest["assets"]:
@@ -170,10 +212,10 @@ def main():
         probe = subprocess.run([ffmpeg, "-hide_banner", "-encoders"], capture_output=True, text=True, check=True)
         if "libx264" not in probe.stdout:
             raise ValueError("FFmpeg requires libx264")
-        if not args.no_burn:
+        if args.burn_subtitles:
             probe = subprocess.run([ffmpeg, "-hide_banner", "-filters"], capture_output=True, text=True, check=True)
             if "subtitles" not in probe.stdout:
-                raise ValueError("FFmpeg requires libass subtitles filter or --no-burn")
+                raise ValueError("FFmpeg requires libass subtitles filter (omit --burn-subtitles to avoid this dependency)")
     except (ImportError, ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError) as exc:
         p.error(str(exc))
     out.mkdir(parents=True, exist_ok=False)
@@ -182,24 +224,29 @@ def main():
     status = {"status": "incomplete", "dataset_seed": manifest["seed"], "experiment": metrics,
               "comparison_sha256": comparison_hash, "source_hashes_before": before,
               "original_baseline_hashes_verified": baseline_verified,
-              "isaac_capture_requested": not args.skip_isaac, "runtime_validation_passed": None}
+              "isaac_capture_requested": not args.skip_isaac and not reuse,
+              "isaac_capture_reused_from": str(reuse) if reuse else None,
+              "runtime_validation_passed": None, "burned_subtitles": args.burn_subtitles}
     try:
         run([blender, "--background", "--factory-startup", "--python-exit-code", "1",
              "--python", WORKERS / "capture_blender.py", "--", "--output", out / "blender",
              "--manifest", dataset / "manifest.json", "--size", 480 if args.preview else 960,
              "--motion-frames", 22 if args.preview else 66],
             out / "blender.log", args.timeout)
-        if isaac:
+        if reuse:
+            reuse_isaac_capture(reuse, out)
+        elif isaac:
             run([isaac, WORKERS / "capture_isaac.py", "--asset", out / "blender" / "demo_cabinet.usda",
                  "--output", out / "isaac", "--mode", "adaptive"], out / "isaac.log", args.timeout)
+        if not args.skip_isaac:
             report = read_json(out / "isaac" / "isaac_report.json")
             passed = report["validation"]["passed"]
             if type(passed) is not bool:
                 raise ValueError("Invalid runtime validation status")
             status["runtime_validation_passed"] = passed
-        subtitles(out / "demo.srt", args.skip_isaac, status["runtime_validation_passed"])
-        render_cards(out, manifest, metrics, args.skip_isaac)
-        assemble(out, ffmpeg, args.timeout, args.skip_isaac, not args.no_burn, 640 if args.preview else 1920)
+        subtitles(out / "captions_en.srt", args.skip_isaac, status["runtime_validation_passed"])
+        render_cards(out, manifest, metrics, args.skip_isaac, status["runtime_validation_passed"])
+        assemble(out, ffmpeg, args.timeout, args.skip_isaac, args.burn_subtitles, 640 if args.preview else 1920)
         status["status"] = "partial_demo" if args.skip_isaac else ("complete" if passed else "captured_validation_failed")
     except BaseException as exc:
         status["error"] = repr(exc)

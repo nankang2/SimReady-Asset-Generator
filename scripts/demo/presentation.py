@@ -91,89 +91,113 @@ def subtitles(path, skip_isaac=False, runtime_passed=None):
     Path(path).write_text("\n".join(blocks), encoding="utf-8")
 
 
-def render_cards(out, manifest, metrics, skip_isaac):
+# The composition is deliberately quiet: no repetitive kickers or decorative borders.
+BG = "#f5f5f2"
+INK = "#17191a"
+MUTED = "#55595c"
+RULE = "#d5d7d5"
+FRAME = (1920, 1080)
+RUNTIME_TOP = 150
+RUNTIME_MARGIN = 60
+
+
+def runtime_label(passed):
+    if type(passed) is not bool:
+        raise ValueError("Runtime status must be taken from the validation report")
+    return f"Adaptive test: {'PASS' if passed else 'FAIL'} · Sampled playback (not real time)"
+
+
+def render_cards(out, manifest, metrics, skip_isaac, runtime_passed=None):
     from PIL import Image, ImageDraw, ImageFont, ImageOps
     import os
 
     out = Path(out)
     capture = out / "blender"
     mass = read_json(capture / "mass.json")
-    bg = "#101923"
-    white, muted, cyan, orange = "#f4f6f7", "#a3b4c5", "#6adbd4", "#e8af6a"
     win = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
 
-    def font(size, bold=False):
-        choices = [win / ("segoeuib.ttf" if bold else "segoeui.ttf"),
-                   Path("/usr/share/fonts/truetype/dejavu") / ("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf")]
+    def font(size, bold=False, mono=False):
+        if mono:
+            choices = [win / "consola.ttf",
+                       Path("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf")]
+        else:
+            choices = [win / ("arialbd.ttf" if bold else "arial.ttf"),
+                       Path("/usr/share/fonts/truetype/liberation") / ("LiberationSans-Bold.ttf" if bold else "LiberationSans-Regular.ttf"),
+                       Path("/usr/share/fonts/truetype/liberation2") / ("LiberationSans-Bold.ttf" if bold else "LiberationSans-Regular.ttf")]
         for f in choices:
             if f.is_file():
                 return ImageFont.truetype(str(f), size)
-        raise RuntimeError("Install Segoe UI or DejaVu Sans fonts")
+        raise RuntimeError("Install Arial / Consolas (Windows) or Liberation Sans / DejaVu Sans Mono (Linux)")
 
-    def card(title, kicker="SIMREADY ASSET GENERATOR"):
-        image = Image.new("RGB", (1920, 1080), bg)
-        d = ImageDraw.Draw(image)
-        d.text((90, 52), kicker, font=font(24, True), fill=cyan)
-        d.text((90, 103), title, font=font(53, True), fill=white)
-        d.line((90, 185, 1830, 185), fill="#344556", width=2)
-        return image, d
+    def txt(d, xy, text, size=32, color=INK, bold=False, mono=False, anchor=None):
+        d.text(xy, str(text), font=font(size, bold, mono), fill=color, anchor=anchor)
 
-    def txt(d, xy, text, size=32, color=white, bold=False):
-        d.text(xy, str(text), font=font(size, bold), fill=color)
+    def canvas():
+        im = Image.new("RGB", FRAME, BG)
+        return im, ImageDraw.Draw(im)
+
+    def card(title):
+        im, d = canvas()
+        txt(d, (90, 72), title, 53)
+        return im, d
 
     def picture(image, path, box):
         x, y, w, h = box
         with Image.open(path) as src:
-            thumb = ImageOps.contain(src.convert("RGB"), (w, h))
-            image.paste(thumb, (x + (w - thumb.width)//2, y + (h - thumb.height)//2))
+            thumb = ImageOps.contain(src.convert("RGBA"), (w, h))
+            image.paste(thumb, (x + (w - thumb.width)//2, y + (h - thumb.height)//2), thumb)
 
     def save(im, i):
         im.save(out / f"card_{i:02d}.png")
 
-    im, d = card("Simulation-ready assets, automated")
-    picture(im, capture / "open.png", (900, 200, 900, 770))
-    txt(d, (90, 325), "From procedural geometry", 43, white, True)
-    txt(d, (90, 385), "to validated physics assets", 43, white, True)
-    txt(d, (90, 510), "Blender  /  OpenUSD  /  Isaac Sim", 31, muted)
-    txt(d, (90, 650), "Nan Kang", 34, cyan)
+    im, d = canvas()
+    picture(im, capture / "closed.png", (890, 75, 970, 930))
+    txt(d, (115, 255), "SimReady", 87)
+    txt(d, (115, 355), "Asset Generator", 87)
+    txt(d, (118, 530), "Blender / OpenUSD / Isaac Sim", 38, MUTED)
+    txt(d, (118, 715), "Nan Kang", 35)
     save(im, 0)
 
-    im, d = card("Parametric cabinet generation")
-    picture(im, capture / "closed.png", (70, 210, 850, 690))
-    picture(im, capture / "variant_0000.png", (1000, 210, 850, 690))
+    im, d = card("Parametric generation")
+    picture(im, capture / "closed.png", (70, 165, 850, 720))
+    picture(im, capture / "variant_0000.png", (1000, 165, 850, 720))
     p = mass["parameters"]
-    txt(d, (135, 895), f'Default layout: {p["drawer_count"]} drawers + door', 30)
-    txt(d, (1060, 895), "Seeded layout: " + manifest["assets"][0]["file"], 30)
+    txt(d, (495, 910), f'Default · {p["drawer_count"]} drawers + door', 30, MUTED, anchor="mt")
+    txt(d, (1425, 910), "Seeded · " + manifest["assets"][0]["file"], 30, MUTED, anchor="mt")
     save(im, 1)
 
-    im, d = card("Articulation and collision geometry")
-    picture(im, capture / "open.png", (70, 210, 850, 690))
-    picture(im, capture / "collision.png", (1000, 210, 850, 690))
-    txt(d, (135, 900), "Kinematic preview (not physics)", 32)
-    txt(d, (1060, 900), "Actual box proxies / wire display", 32)
+    im, d = card("Joint preview and collision geometry")
+    picture(im, capture / "open.png", (70, 165, 850, 720))
+    picture(im, capture / "collision.png", (1000, 165, 850, 720))
+    txt(d, (495, 910), "Kinematic preview (not physics)", 30, MUTED, anchor="mt")
+    txt(d, (1425, 910), "Collision box proxies", 30, MUTED, anchor="mt")
     save(im, 2)
     motion = sorted(capture.glob("preview_*.png"))
     if len(motion) < 3 or any(p.name != f"preview_{i:04d}.png" for i, p in enumerate(motion)):
         raise ValueError("Incomplete Blender kinematic preview sequence")
     for i, frame in enumerate(motion):
         animated = im.copy()
-        ImageDraw.Draw(animated).rectangle((70, 210, 920, 900), fill=bg)
-        picture(animated, frame, (70, 210, 850, 690))
+        ImageDraw.Draw(animated).rectangle((70, 165, 920, 885), fill=BG)
+        picture(animated, frame, (70, 165, 850, 720))
         animated.save(out / f"kinematic_{i:04d}.png")
 
-    im, d = card("Analytical link mass properties")
-    txt(d, (90, 220), f'Total mass: {mass["total_mass_kg"]:.3f} kg', 42, cyan, True)
-    txt(d, (90, 315), "Link                 Mass (kg)       Local COM (m)", 31, muted, True)
+    im, d = card("Mass properties")
+    txt(d, (90, 190), f'{mass["total_mass_kg"]:.3f} kg', 62)
+    txt(d, (90, 270), "Total mass", 29, MUTED)
+    columns = (90, 415, 635)
+    for x, label in zip(columns, ("Link", "Mass (kg)", "Local COM (m)")):
+        txt(d, (x, 350), label, 29, MUTED)
+    d.line((90, 394, 1100, 394), fill=RULE, width=2)
     for i, link in enumerate(sorted(mass["links"], key=lambda x: x["component_id"])):
-        y = 380 + i * 63
-        txt(d, (90, y), link["component_id"], 31)
-        txt(d, (420, y), f'{link["mass_kg"]:.3f}', 31)
-        txt(d, (660, y), ", ".join(f"{v:.4f}" for v in link["center_of_mass_m"]), 31)
+        y = 420 + i * 57
+        txt(d, (columns[0], y), link["component_id"], 30)
+        txt(d, (columns[1], y), f'{link["mass_kg"]:.3f}', 30)
+        txt(d, (columns[2], y), ", ".join(f"{v:.4f}" for v in link["center_of_mass_m"]), 29)
     tensor = sorted(mass["links"], key=lambda x: x["component_id"])[0]["inertia_tensor_kg_m2"]
-    txt(d, (90, 725), "Body inertia tensor (kg m²)", 31, muted, True)
+    txt(d, (90, 720), "Body inertia tensor (kg m²)", 29, MUTED)
     for i in range(3):
-        txt(d, (90, 775 + i*41), "     ".join(f"{v: .5f}" for v in tensor[i*3:i*3+3]), 28)
-    picture(im, capture / "closed.png", (1060, 230, 770, 700))
+        txt(d, (90, 775 + i*48), "   ".join(f"{v: .5f}" for v in tensor[i*3:i*3+3]), 29, mono=True)
+    picture(im, capture / "closed.png", (1115, 190, 730, 770))
     save(im, 3)
 
     im, d = card("OpenUSD Physics export")
@@ -186,49 +210,56 @@ def render_cards(out, manifest, metrics, skip_isaac):
         line = next((line.strip() for line in usd.splitlines() if term in line), None)
         if line is None:
             raise ValueError("Expected generated USD field: " + term)
-        txt(d, (95, 225+i*57), line[:115], 27, cyan if i in (0, 9, 10, 11) else white)
-    txt(d, (95, 945), "Selected authored lines from demo_cabinet.usda (not a contiguous excerpt)", 26, muted)
+        txt(d, (90, 175+i*61), line[:115], 26, mono=True)
+    txt(d, (90, 950), "Selected lines from demo_cabinet.usda (not a contiguous excerpt)", 27, MUTED)
     save(im, 4)
 
     if skip_isaac:
-        im, d = card("Runtime capture not performed")
-        picture(im, capture / "closed.png", (970, 220, 850, 700))
-        txt(d, (90, 380), "Blender render only", 48, orange, True)
-        txt(d, (90, 480), "No new Isaac Sim runtime validation.", 34)
-        save(im, 5)
+        im, d = card("Isaac Sim — Physics validation")
+        txt(d, (90, 150), "Runtime capture skipped; no new runtime evidence", 30, MUTED)
+        picture(im, capture / "closed.png", (570, 240, 780, 735))
+        txt(d, (960, 980), "Blender render only", 29, MUTED, anchor="mt")
+    else:
+        # FFmpeg places genuine viewport frames below this fixed header, never over text.
+        im, d = canvas()
+        txt(d, (90, 47), "Isaac Sim — Physics validation", 42)
+        txt(d, (90, 105), runtime_label(runtime_passed), 28, MUTED)
+    save(im, 5)
 
-    im, d = card(f'Seed {manifest["seed"]}: {len(manifest["assets"])} exported assets')
+    im, d = card("Domain randomization")
+    txt(d, (90, 143), f'Seed {manifest["seed"]} · {len(manifest["assets"])} exported assets', 29, MUTED)
     shown = min(len(manifest["assets"]), 10)
     for i in range(shown):
-        x, y = 90 + (i % 5)*350, 210 + (i // 5)*365
-        picture(im, capture / f"variant_{i:04d}.png", (x, y, 320, 318))
-        txt(d, (x+20, y+320), manifest["assets"][i]["file"], 24, muted)
+        x, y = 90 + (i % 5)*350, 205 + (i // 5)*360
+        picture(im, capture / f"variant_{i:04d}.png", (x, y, 320, 315))
+        txt(d, (x+160, y+320), manifest["assets"][i]["file"], 23, MUTED, anchor="mt")
     if shown < len(manifest["assets"]):
-        txt(d, (90, 950), f"Showing first {shown} assets", 28, muted)
+        txt(d, (90, 980), f"Showing first {shown} assets", 27, MUTED)
     save(im, 6)
 
-    im, d = card("Controlled experiment: validation pass rate")
-    txt(d, (90, 215), f'Seed {manifest["seed"]}  |  {metrics[0]["total"]} assets  |  Existing comparison.json', 31, muted)
+    im, d = card("Physics validation pass rate")
+    txt(d, (90, 155), f'Seed {manifest["seed"]} · {metrics[0]["total"]} assets · Recorded experiment', 30, MUTED)
     for i, (r, label) in enumerate(zip(metrics, LABELS)):
-        y = 335 + 155*i
+        y = 290 + 190*i
         rate = r["passed"] / r["total"]
-        txt(d, (90, y), label, 34, white, True)
-        d.rounded_rectangle((570, y, 1520, y+55), 12, fill="#304054")
+        txt(d, (90, y+7), label, 36)
+        d.rectangle((560, y, 1500, y+48), fill="#e2e3e0")
         if rate:
-            d.rounded_rectangle((570, y, 570+int(950*rate), y+55), 12, fill=orange if i == 0 else cyan)
-        txt(d, (1560, y-4), f'{rate:.0%}  ({r["passed"]}/{r["total"]})', 35, white, True)
+            d.rectangle((560, y, 560+int(940*rate), y+48), fill=("#9b9f9e" if i == 0 else "#465e64"))
+        txt(d, (1540, y), f'{rate:.0%}  ({r["passed"]}/{r["total"]})', 36)
         if r["max_overshoot_mm"] is not None:
-            txt(d, (570, y+65), f'Drawer opening: max overshoot {r["max_overshoot_mm"]:.3f} mm  |  max final error {r["max_error_mm"]:.3f} mm  |  n={r["trials"]}', 24, muted)
-    txt(d, (90, 875), "Results are limited to the recorded dataset; not real-world calibration.", 30, muted)
+            txt(d, (560, y+68), f'Max overshoot {r["max_overshoot_mm"]:.3f} mm  ·  Max final error {r["max_error_mm"]:.3f} mm', 28, MUTED)
+            txt(d, (560, y+106), f'Drawer opening trials: {r["trials"]}', 25, MUTED)
+    txt(d, (90, 940), "Recorded dataset only; not real-world calibration.", 29, MUTED)
     save(im, 7)
 
-    im, d = card("An end-to-end asset pipeline")
-    steps = ["Parameters", "Geometry + physics metadata", "OpenUSD", "Isaac Sim validation", "Diagnostics + dataset"]
+    im, d = card("Asset pipeline")
+    steps = ["Parameters", "Geometry & physics metadata", "OpenUSD", "Isaac Sim validation", "Diagnostics & dataset"]
     for i, step in enumerate(steps):
-        y = 245+i*130
-        d.rounded_rectangle((380, y, 1540, y+88), 15, fill="#203346", outline=cyan, width=2)
-        d.text((960, y+44), step, font=font(37, True), fill=white, anchor="mm")
+        y = 240+i*145
+        txt(d, (300, y), step, 48)
         if i < len(steps)-1:
-            d.line((960, y+88, 960, y+120), fill=cyan, width=4)
-            d.polygon([(950, y+113), (970, y+113), (960, y+125)], fill=cyan)
+            d.line((315, y+64, 315, y+120), fill="#7b8282", width=3)
+            d.polygon([(307, y+111), (323, y+111), (315, y+126)], fill="#7b8282")
+    picture(im, capture / "open.png", (1070, 190, 770, 770))
     save(im, 8)

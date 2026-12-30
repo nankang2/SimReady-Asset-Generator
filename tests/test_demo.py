@@ -6,10 +6,11 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from demo.presentation import DURATIONS, MODES, experiment, subtitles
-from generate_demo import check_baseline_hashes, digest, snapshot
+from demo.presentation import DURATIONS, MODES, experiment, runtime_label, subtitles
+from generate_demo import check_baseline_hashes, digest, reuse_isaac_capture, snapshot
 
 
 class DemoTests(unittest.TestCase):
@@ -58,6 +59,42 @@ class DemoTests(unittest.TestCase):
             self.assertIn("skipped", p.read_text())
             subtitles(p, False, False)
             self.assertIn("FAIL", p.read_text())
+
+    def test_runtime_label_uses_real_status(self):
+        self.assertIn("PASS", runtime_label(True))
+        self.assertIn("FAIL", runtime_label(False))
+        self.assertIn("not real time", runtime_label(True))
+        with self.assertRaises(ValueError):
+            runtime_label(None)
+
+    def test_reuse_isaac_capture_checks_asset_and_report(self):
+        with tempfile.TemporaryDirectory() as d:
+            old, new = Path(d) / "old", Path(d) / "new"
+            for folder in (old, new):
+                (folder / "blender").mkdir(parents=True)
+                (folder / "isaac").mkdir()
+                (folder / "blender" / "demo_cabinet.usda").write_text("same demo USD")
+            (old / "demo_manifest.json").write_text(json.dumps(
+                {"runtime_validation_passed": True, "status": "complete"}))
+            (old / "isaac" / "isaac_capture.json").write_text(json.dumps(
+                {"frames": 2, "mode": "adaptive"}))
+            report = old / "isaac" / "isaac_report.json"
+            report.write_text(json.dumps({"validation": {"passed": True},
+                                          "experiment": {"mode": "adaptive"}}))
+            for i in range(2):
+                (old / "isaac" / f"isaac_{i:06d}.png").write_bytes(b"test fixture")
+            # This test covers file provenance and copying, not real image quality.
+            with patch("generate_demo.verify_isaac_frames") as verify:
+                reuse_isaac_capture(old, new)
+                verify.assert_called_once_with(old, 2)
+                self.assertEqual((new / "isaac" / report.name).read_bytes(), report.read_bytes())
+                report.write_text(json.dumps({"validation": {"passed": False},
+                                              "experiment": {"mode": "adaptive"}}))
+                with self.assertRaises(ValueError):
+                    reuse_isaac_capture(old, new)
+            (new / "blender" / "demo_cabinet.usda").write_text("different asset")
+            with self.assertRaisesRegex(ValueError, "different demo USD"):
+                reuse_isaac_capture(old, new)
 
     def test_original_hashes(self):
         with tempfile.TemporaryDirectory() as d:

@@ -37,7 +37,8 @@ def render(root, path, size=960, framing=None):
     scene.render.resolution_y = size
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = 'PNG'
-    scene.render.film_transparent = False
+    scene.render.image_settings.color_mode = 'RGBA'
+    scene.render.film_transparent = True
     shading = scene.display.shading
     shading.light = 'STUDIO'
     shading.color_type = 'OBJECT'
@@ -45,7 +46,7 @@ def render(root, path, size=960, framing=None):
     shading.show_cavity = True
     shading.cavity_type = 'BOTH'
     shading.background_type = 'WORLD'
-    scene.world.color = (.035, .045, .06)
+    scene.world.color = (.85, .85, .83)
     bpy.context.view_layer.update()
     meshes = [obj for obj in root.children_recursive
               if obj.type == 'MESH' and not obj.hide_render]
@@ -65,11 +66,11 @@ def render(root, path, size=960, framing=None):
     camera.data.ortho_scale = extent * 1.12
     for obj in meshes:
         name = obj.parent.get("component_id", "")
-        obj.color = ((.24, .55, .73, 1) if name.startswith("Drawer")
-                     else (.82, .61, .32, 1) if name.startswith("Door")
-                     else (.63, .68, .72, 1))
+        obj.color = ((.58, .59, .60, 1) if name.startswith("Drawer")
+                     else (.66, .67, .68, 1) if name.startswith("Door")
+                     else (.73, .74, .75, 1))
         if obj.get("geometry_role") == "collision":
-            obj.color = (.20, .88, .85, 1)
+            obj.color = (.18, .29, .35, 1)
     scene.render.filepath = str(path)
     bpy.ops.render.render(write_still=True)
     data = camera.data
@@ -128,7 +129,7 @@ def main():
             obj.hide_viewport = False
             obj.hide_render = False
             modifier = obj.modifiers.new("Demo wire display", "WIREFRAME")
-            modifier.thickness = .002
+            modifier.thickness = .004
             modifier.use_replace = True
     render(root, out / "collision.png", args.size)
     for i, entry in enumerate(entries[:10]):
